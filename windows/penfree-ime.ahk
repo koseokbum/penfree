@@ -1,10 +1,11 @@
-; penfree 보조 스크립트 (Windows, AutoHotkey v2)
+; EzWriting4Dr 보조 스크립트 (Windows, AutoHotkey v2). 앱의 예전 이름은 penfree였다.
 ;
-; penfree의 자유 기록에서 날짜·기간(t, d, d2, w, m3, y …)이 풀리면 자판을 한글 상태로 돌린다.
-; 웹 페이지는 Windows의 한/영 상태를 바꿀 수 없다. 그래서 penfree는 풀 때마다 창 제목에
+; EzWriting4Dr의 자유 기록에서 날짜·기간(t, d, d2, w, m3, y …)이 풀리면 자판을 한글 상태로 돌린다.
+; 웹 페이지는 Windows의 한/영 상태를 바꿀 수 없다. 그래서 EzWriting4Dr은 풀 때마다 창 제목에
 ; 잠깐 "⟦ko:번호⟧"를 붙이고, 이 스크립트가 그 제목을 보고 지금 창의 입력기를 한글로 바꾼다.
 ;
-; - Chrome·Edge에서 penfree 창이 앞에 있을 때만 움직인다. 다른 프로그램은 건드리지 않는다.
+; - Chrome·Edge의 EzWriting4Dr 창이나 데스크톱 앱(EzWriting4Dr.exe)이 앞에 있을 때만 움직인다.
+;   다른 프로그램은 건드리지 않는다.
 ; - 자판을 "한글로 맞춘다". 이미 한글이면 아무 일도 없다(한/영을 뒤집지 않는다).
 ; - 끄려면 작업 표시줄 알림 영역의 H 아이콘을 오른쪽 단추로 눌러 Exit.
 ;
@@ -15,7 +16,7 @@
 #SingleInstance Force
 Persistent
 
-A_IconTip := "penfree: 날짜·기간을 풀면 자판을 한글로"
+A_IconTip := "EzWriting4Dr: 날짜·기간을 풀면 자판을 한글로"
 
 global lastSeq := ""
 SetTimer(Watch, 40)
@@ -23,13 +24,13 @@ SetTimer(Watch, 40)
 Watch() {
     global lastSeq
     try {
-        if !(WinActive("ahk_exe chrome.exe") || WinActive("ahk_exe msedge.exe"))
+        if !(WinActive("ahk_exe chrome.exe") || WinActive("ahk_exe msedge.exe") || WinActive("ahk_exe EzWriting4Dr.exe") || WinActive("ahk_exe penfree.exe"))
             return
         title := WinGetTitle("A")
     } catch {
         return
     }
-    if !RegExMatch(title, "^penfree ⟦ko:(\d+)⟧", &m)
+    if !RegExMatch(title, "^(?:EzWriting4Dr|penfree) ⟦ko:(\d+)⟧", &m)
         return
     if (m[1] = lastSeq)
         return

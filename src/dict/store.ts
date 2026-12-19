@@ -2,13 +2,14 @@
 import type { Dict } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "./defaults.ts";
 
+// 저장 키는 앱 이름(EzWriting4Dr)을 바꾸기 전 그대로 둔다. 바꾸면 저장해 둔 사전이 사라진다.
 export const STORE_KEY = "penfree.dict.v1";
 
 /** JSON 값을 사전으로 읽는다. 모양이 틀리면 오류를 던진다. */
 export function parseDict(raw: unknown): Dict {
   const o = raw as Partial<Dict> | null;
   if (!o || typeof o !== "object" || !Array.isArray(o.abbrevs) || !Array.isArray(o.snippets)) {
-    throw new Error("penfree 사전 JSON이 아니다 (abbrevs, snippets 배열이 있어야 한다).");
+    throw new Error("예약어 사전(JSON) 파일이 아니다 (abbrevs, snippets 배열이 있어야 한다).");
   }
   const str = (x: unknown) => (typeof x === "string" ? x : "");
   return {
@@ -37,7 +38,7 @@ export function exportDict(d: Dict): void {
   const blob = new Blob([JSON.stringify(d, null, 2) + "\n"], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "penfree-dict.json";
+  a.download = "EzWriting4Dr-dict.json";
   a.click();
   URL.revokeObjectURL(a.href);
 }

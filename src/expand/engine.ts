@@ -1,4 +1,4 @@
-// 자유 기록의 확장 엔진. 화면과 떼어 놓은 순수 함수만 둔다(engine.test.ts가 시험한다).
+// 노트패드의 확장 엔진. 화면과 떼어 놓은 순수 함수만 둔다(engine.test.ts가 시험한다).
 //
 // 단어 경계(스페이스·Enter·구두점)를 칠 때 커서 바로 앞 토큰을 본다.
 //   t                 -> 오늘 날짜 (YYYY-MM-DD)
@@ -9,6 +9,7 @@
 //                        숫자 뒤("3 mm", "2 w")에서는 단위로 보고 그대로 둔다
 //   1205              -> 올해-12-05   (실제 날짜일 때만)
 //   261205 / 20261205 -> 2026-12-05   (실제 날짜일 때만)
+//   13:40 / 9:05      -> 13시 40분 / 9시 5분 (0~23시, 00~59분일 때만. 13:00 -> 13시)
 //   사전의 약어        -> 풀어 쓴 말   (대소문자를 가리지 않는다: LEV·lev·Lev. 대소문자가 꼭 같은 것을 먼저 찾는다.
 //                                    약어마다 "대소문자 구분"(exact)을 켜면 꼭 같을 때만 푼다)
 // 한글 자판 상태로 친 것도 같은 자리의 영문으로 읽어 본다(한/영을 바꾸지 않고 쓰게):
@@ -16,7 +17,8 @@
 //   한글 상태에서는 대문자를 칠 수 없으므로 이때는 "대소문자 구분"을 켠 약어도 대소문자를 가리지 않는다.
 // Tab을 칠 때는 위에 더해
 //   ;이름             -> 사전의 스니펫 본문. 본문의 «힌트»는 채울 칸이고 {today}는 오늘 날짜다.
-import { digitsToDate } from "../schema/dates.ts";
+//                        «=값»은 기본값이 든 칸이다. 선택된 채 Tab을 치면 값을 확정하고 다음 칸으로 간다.
+import { digitsToDate } from "./dates.ts";
 import { hangulToLatin } from "../ui/hangul.ts";
 
 export interface Abbrev {
@@ -85,6 +87,18 @@ export function periodToken(token: string): string | null {
   return `${n}${PERIOD_UNIT[x[1]]}`;
 }
 
+/**
+ * 시각 H:MM·HH:MM(0~23시, 00~59분)을 "13시 40분"으로. 정각이면 "13시", 앞의 0은 뗀다(09:05 -> 9시 5분).
+ * 분은 꼭 두 자리여야 한다: "2:1"(비율) 같은 것은 그대로 둔다. 시각이 아니면 null.
+ */
+export function timeToken(token: string): string | null {
+  const t = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(token);
+  if (!t) return null;
+  const h = Number(t[1]);
+  const m = Number(t[2]);
+  return m === 0 ? `${h}시` : `${h}시 ${m}분`;
+}
+
 /** 약어·날짜 토큰을 풀어 쓴 말. 바꿀 것이 없으면 null. */
 export function expandToken(token: string, dict: Dict, now: string): string | null {
   if (!token) return null;
@@ -94,6 +108,8 @@ export function expandToken(token: string, dict: Dict, now: string): string | nu
   if (period !== null) return period;
   if (/^\d{4}$/.test(token)) return digitsToDate(now.slice(0, 4) + token, now);
   if (/^(\d{6}|\d{8})$/.test(token)) return digitsToDate(token, now);
+  const time = timeToken(token);
+  if (time !== null) return time;
   const lower = token.toLowerCase();
   const hit =
     dict.abbrevs.find((a) => a.key && a.key === token) ??
@@ -116,9 +132,11 @@ function expandLatin(latin: string, dict: Dict, now: string): string | null {
   return hit ? hit.text : null;
 }
 
-/** 스니펫 본문의 {today}를 오늘 날짜로 바꾼다. */
+/**
+ * 스니펫 본문의 {today}를 오늘 날짜로 바꾸고, 치기 쉬운 <<힌트>>·<<=값>>을 칸 «힌트»·«=값»으로 바꾼다.
+ */
 export function fillSnippet(body: string, now: string): string {
-  return body.replaceAll("{today}", now);
+  return body.replaceAll("{today}", now).replace(/<<([^<>«»\n]*)>>/g, "«$1»");
 }
 
 /** 채울 칸 «…». from 이후 첫 칸의 [시작, 끝). 없으면 null. */
@@ -135,6 +153,20 @@ export function prevField(text: string, before: number): [number, number] | null
   if (e < 0) return null;
   const s = text.lastIndexOf("«", e);
   return s < 0 ? null : [s, e + 1];
+}
+
+/**
+ * 기본값이 든 칸 «=값». 이 칸이 통째로 선택된 채 Tab을 치면 값을 확정하고(«= » 괄호를 떼고)
+ * 다음 칸을 선택한다. 고칠 때는 선택된 칸 위에 그냥 덮어 쓴다. 기본값 칸이 아니면 null.
+ */
+export function acceptDefault(text: string, selStart: number, selEnd: number): Edit | null {
+  const m = /^«=([^«»\n]*)»$/.exec(text.slice(selStart, selEnd));
+  if (!m) return null;
+  const value = m[1];
+  const after = selStart + value.length;
+  const rest = text.slice(0, selStart) + value + text.slice(selEnd);
+  const f = nextField(rest, after);
+  return { from: selStart, to: selEnd, insert: value, select: f ?? [after, after], original: m[0] };
 }
 
 /** 남아 있는(채우지 않은) 칸 수. */
@@ -184,7 +216,7 @@ export function planExpansion(text: string, caret: number, trigger: string, dict
 
 /** 날짜·기간 규칙에 걸리는 토큰인가 (실제로 풀리는지는 expandToken이 정한다). */
 function isDateOrPeriod(w: string): boolean {
-  return w === "t" || /^d{1,3}$/.test(w) || periodToken(w) !== null || /^(\d{4}|\d{6}|\d{8})$/.test(w);
+  return w === "t" || /^d{1,3}$/.test(w) || periodToken(w) !== null || /^(\d{4}|\d{6}|\d{8})$/.test(w) || timeToken(w) !== null;
 }
 
 /** 사전에서 앞부분이 맞는 후보(약어 키, ;스니펫 이름). 약어는 "대소문자 구분"을 켠 것만 대소문자를 가린다. 2글자부터. */

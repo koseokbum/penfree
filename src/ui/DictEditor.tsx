@@ -7,7 +7,20 @@ import { exportDict, parseDict } from "../dict/store.ts";
 /** 사전(약어·스니펫) 편집. 고치는 즉시 저장된다(App이 localStorage에 쓴다). */
 export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict) => void }) {
   const [status, setStatus] = useState("");
+  // 약어·스니펫 칸과 스니펫 하나하나는 처음에 접어 둔다. 펼친 스니펫의 번호만 기억한다.
+  const [openSnips, setOpenSnips] = useState<Set<number>>(() => new Set());
   const file = useRef<HTMLInputElement>(null);
+  const toggleSnip = (i: number) =>
+    setOpenSnips((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(i)) next.add(i);
+      return next;
+    });
+  const removeSnip = (i: number) => {
+    onChange({ ...dict, snippets: dict.snippets.filter((_, j) => j !== i) });
+    // 지운 것 뒤의 번호를 하나씩 당긴다.
+    setOpenSnips((prev) => new Set([...prev].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))));
+  };
   const problems = dictProblems(dict);
 
   const setAbbrev = (i: number, k: "key" | "text", v: string) =>
@@ -28,8 +41,8 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
   return (
     <div className="dict">
       <div className="dict-bar">
-        <button type="button" onClick={() => exportDict(dict)}>JSON 내보내기</button>
-        <button type="button" onClick={() => file.current?.click()}>JSON 가져오기</button>
+        <button type="button" onClick={() => exportDict(dict)}>예약어 사전(JSON) 내보내기</button>
+        <button type="button" onClick={() => file.current?.click()}>예약어 사전(JSON) 가져오기</button>
         <input
           ref={file}
           type="file"
@@ -64,8 +77,10 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
         </div>
       )}
 
-      <section className="dict-sec">
-        <h2>약어 <small>{dict.abbrevs.length}개 · 대소문자를 가리지 않는다(LEV·lev) · 단어 경계에서 풀린다</small></h2>
+      <details className="dict-sec">
+        <summary>
+          <h2>약어 <small>{dict.abbrevs.length}개 · 대소문자를 가리지 않는다(LEV·lev) · 단어 경계에서 풀린다</small></h2>
+        </summary>
         <table>
           <thead>
             <tr>
@@ -101,32 +116,55 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
         <button type="button" className="mini add" onClick={() => onChange({ ...dict, abbrevs: [...dict.abbrevs, { key: "", text: "" }] })}>
           + 약어 추가
         </button>
-      </section>
+      </details>
 
-      <section className="dict-sec">
-        <h2>스니펫 <small>;이름 다음 Tab · «힌트»는 채울 칸 · {"{today}"}는 오늘 날짜</small></h2>
-        {dict.snippets.map((s, i) => (
-          <div className="snip" key={i}>
-            <div className="snip-head">
-              <span className="semi">;</span>
-              <input className="k" value={s.name} placeholder="이름" onChange={(e) => setSnippet(i, "name", e.target.value)} />
-              <button type="button" className="mini" onClick={() => onChange({ ...dict, snippets: dict.snippets.filter((_, j) => j !== i) })}>
-                삭제
-              </button>
+      <details className="dict-sec">
+        <summary>
+          <h2>스니펫 <small>{dict.snippets.length}개 · ;이름 다음 Tab · {"<<힌트>>"}는 채울 칸 · {"<<=값>>"}은 Tab으로 확정하는 기본값 칸 · {"{today}"}는 오늘 날짜</small></h2>
+        </summary>
+        {dict.snippets.map((s, i) => {
+          const open = openSnips.has(i);
+          return (
+            <div className="snip" key={i}>
+              <div className="snip-head">
+                <button type="button" className="mini fold" aria-expanded={open} title={open ? "접기" : "펼치기"} onClick={() => toggleSnip(i)}>
+                  {open ? "▾" : "▸"}
+                </button>
+                <span className="semi">;</span>
+                <input className="k" value={s.name} placeholder="이름" onChange={(e) => setSnippet(i, "name", e.target.value)} />
+                {!open && (
+                  <span className="snip-preview" onClick={() => toggleSnip(i)}>
+                    {s.body.split("\n")[0] || "(빈 본문)"}
+                  </span>
+                )}
+                <button type="button" className="mini" onClick={() => removeSnip(i)}>
+                  삭제
+                </button>
+              </div>
+              {open && (
+                <textarea
+                  className="snip-body"
+                  value={s.body}
+                  rows={Math.max(3, s.body.split("\n").length)}
+                  spellCheck={false}
+                  onChange={(e) => setSnippet(i, "body", e.target.value)}
+                />
+              )}
             </div>
-            <textarea
-              className="snip-body"
-              value={s.body}
-              rows={Math.max(3, s.body.split("\n").length)}
-              spellCheck={false}
-              onChange={(e) => setSnippet(i, "body", e.target.value)}
-            />
-          </div>
-        ))}
-        <button type="button" className="mini add" onClick={() => onChange({ ...dict, snippets: [...dict.snippets, { name: "", body: "" }] })}>
+          );
+        })}
+        <button
+          type="button"
+          className="mini add"
+          onClick={() => {
+            // 새 스니펫은 바로 쓸 수 있게 펼쳐서 넣는다.
+            setOpenSnips((prev) => new Set(prev).add(dict.snippets.length));
+            onChange({ ...dict, snippets: [...dict.snippets, { name: "", body: "" }] });
+          }}
+        >
           + 스니펫 추가
         </button>
-      </section>
+      </details>
     </div>
   );
 }

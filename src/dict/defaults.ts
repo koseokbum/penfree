@@ -50,6 +50,81 @@ Last: «YYYY-MM-DD»
 Triggers: «없음|<유발 요인>»
 Source: «환자|목격자(<관계>)|영상|외부 기록|의료진 관찰»`;
 
+// 신경학적 검사 정상 소견. «=값»은 정상값이 든 칸이다. Tab을 치면 그대로 확정하고 다음 칸으로 가며,
+// 이상 소견만 그 칸 위에 덮어 쓴다.
+const NEX = `[Neurologic Examination]
+M/S «=alert»
+M/F
+  attention : «=intact»
+  orientation : time/place/person - «=all intact»
+  language : comprehension - «=3 step obey»
+                : fluency/repetition/naming/reading/writing - «=all intact»
+  memory : immediate/recent/remote - «=all intact»
+  «=no agraphesthesia»
+  «=no extinction/neglect»
+  «=no asomatognosia»
+  «=no anosognosia»
+  «=no acalculia»
+  «=no Rt.-Lt. disorientation»
+
+
+Cranial nerve exam
+  «=isocoric» pupil c PLR(«=++/++») «=2mm,2mm»
+  «=no visual field disturbance»
+  «=no diplopia»
+  «=no EOM limitation, no nystagmus»
+  «=no ptosis»
+  «=no facial sensory Rt.-Lt. discrepancy»
+  «=no facial palsy»
+  «=no hearing impairment»
+  «=no dysarthria»
+  «=no swallowing difficulty»
+  «=no asymmetry of palatine elevation»
+  «=no uvular deviation»
+  «=no SCM/trapezius weakness»
+  «=no tongue deviation»
+
+Motor muscle tone «=normal»
+  upper limb prox. «=V/V»
+                  dist. «=V/V»
+  lower limb prox. «=V/V»
+                  dist. «=V/V»
+
+Sensory
+  pin-prick : «=no Rt.-Lt. discrepancy»
+  temperature : «=no Rt.-Lt. discrepancy»
+  light touch : «=no Rt.-Lt. discrepancy»
+  vibration : «=no Rt.-Lt. discrepancy»
+  position : «=intact»
+
+DTR
+  Biceps(«=++/++»)
+  Brachioradialis(«=++/++»)
+  Triceps(«=++/++»)
+  Knee(«=++/++»)
+  Ankle(«=++/++»)
+
+Pathologic reflex
+  Babinski («=-/-»)
+  Hoffmann («=-/-»)
+  Ankle clonus («=-/-»)
+
+Cerebellum function test
+  FTN test : «=no dysmetria»
+  HTS test : «=no dysmetria»
+  «=no truncal ataxia»
+  Romberg («=-»)
+  gait : «=no ataxia»
+
+  tandem gait : «=no ataxia»
+
+«=No frontal releasing signs»
+
+Meningeal irritation sign :
+No neck stiffness («=-»)
+Brudzinski's sign («=-»)
+Kernig's sign («=-»)`;
+
 export const DEFAULT_DICT: Dict = {
   version: 1,
   abbrevs: ASM.map(([key, text]) => ({ key, text })),
@@ -57,5 +132,6 @@ export const DEFAULT_DICT: Dict = {
     { name: "soap", body: SOAP },
     { name: "hpi", body: HPI },
     { name: "sz", body: SZ },
+    { name: "nex", body: NEX },
   ],
 };

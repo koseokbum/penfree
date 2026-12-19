@@ -3,6 +3,7 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 import type { Dict, Edit } from "../expand/engine.ts";
 import {
   TRIGGERS,
+  acceptDefault,
   applyEdit,
   candidates,
   countFields,
@@ -13,17 +14,42 @@ import {
   revertEdit,
   tokenBefore,
 } from "../expand/engine.ts";
-import { today } from "../schema/types.ts";
+import { today } from "../expand/dates.ts";
 import { detectLayout } from "../expand/ime.ts";
 import type { Layout } from "../expand/ime.ts";
 import { copyText } from "./copy.ts";
+import { keepCaretVisible } from "./caret.ts";
 
-const AUTO_COPY_KEY = "penfree.autocopy";
+const AUTO_COPY_KEY = "penfree.autocopy"; // 저장 키는 앱 이름을 바꾸기 전 그대로 둔다(설정이 사라지지 않게)
+/** 창 제목에 쓰는 앱 이름. windows/penfree-ime.ahk가 이 이름 뒤의 ⟦ko:번호⟧ 신호를 본다. */
+const APP_NAME = "EzWriting4Dr";
 /** 입력을 멈춘 뒤 자동 복사까지 기다리는 시간(ms). */
 const AUTO_COPY_DELAY = 1000;
+/** 여는 괄호와 짝이 되는 닫는 괄호. 여는 괄호를 치면 닫는 괄호를 함께 넣는다. */
+const PAIRS: Record<string, string> = { "(": ")", "[": "]", "{": "}" };
+const CLOSERS = new Set(Object.values(PAIRS));
+/** 여는 것과 닫는 것이 같은 따옴표. */
+const QUOTES = new Set(["'", '"']);
+const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 /**
- * 자유 기록. 메모장처럼 쓰고, 단어 경계에서 날짜·약어를, Tab에서 스니펫을 푼다.
+ * pos 자리에 친 따옴표에 짝을 넣을지. 글자 바로 뒤(patient's, don't, 5")나 글자 바로 앞이면 짝을 넣지 않는다.
+ * 빈칸·줄 처음·괄호 뒤처럼 말이 시작되는 자리에서만 넣는다.
+ */
+function canPairQuote(text: string, pos: number): boolean {
+  const before = text[pos - 1];
+  const after = text[pos];
+  return !(before && WORD_CHAR.test(before)) && !(after && WORD_CHAR.test(after));
+}
+
+/** a·b가 빈 괄호나 빈 따옴표의 짝인가 ("()", "''" 등). */
+function isEmptyPair(a: string | undefined, b: string | undefined): boolean {
+  if (!a || !b) return false;
+  return PAIRS[a] === b || (QUOTES.has(a) && a === b);
+}
+
+/**
+ * 노트패드. 메모장처럼 쓰고, 단어 경계에서 날짜·약어를, Tab에서 스니펫을 푼다.
  * 본문은 이 화면의 state에만 있다. 저장하지 않는다.
  */
 export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
@@ -40,6 +66,16 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
   useEffect(() => {
     if (active) ref.current?.focus();
   }, [active]);
+
+  // 커서가 입력 창 아래(또는 화면 아래)에 가리지 않게, 키보드로 쓰거나 옮길 때마다 위로 올려 준다.
+  // 마우스로 누른 자리는 사용자가 이미 보고 있으므로 화면을 움직이지 않는다.
+  const byMouse = useRef(false);
+  useEffect(() => {
+    const ta = ref.current;
+    if (!ta || !active || byMouse.current || document.activeElement !== ta) return;
+    const id = requestAnimationFrame(() => keepCaretVisible(ta));
+    return () => cancelAnimationFrame(id);
+  }, [text, caret, active]);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -136,13 +172,16 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
     last.current = ed;
     if (!ed.korean) return;
     const n = ++koSeq.current;
-    document.title = `penfree ⟦ko:${n}⟧`;
+    document.title = `${APP_NAME} ⟦ko:${n}⟧`;
     window.setTimeout(() => {
-      if (koSeq.current === n) document.title = "penfree";
+      if (koSeq.current === n) document.title = APP_NAME;
     }, 600);
   };
 
-  /** Tab: 스니펫·약어를 풀고, 없으면 다음 «칸», 칸도 없으면 공백 두 개. Shift+Tab은 이전 칸. */
+  /**
+   * Tab: 스니펫·약어를 풀고, 없으면 다음 «칸», 칸도 없으면 공백 두 개. Shift+Tab은 이전 칸.
+   * 기본값 칸 «=값»이 선택되어 있으면 값을 확정하고 다음 칸으로 간다.
+   */
   const runTab = (back: boolean) => {
     const ta = ref.current;
     if (!ta) return;
@@ -153,7 +192,7 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
       if (f) select(f);
       return;
     }
-    const plan = s === en ? planExpansion(ta.value, s, "\t", dict, today()) : null;
+    const plan = s === en ? planExpansion(ta.value, s, "\t", dict, today()) : acceptDefault(ta.value, s, en);
     if (plan) {
       apply(plan);
       done(plan);
@@ -171,6 +210,24 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
     if (!p) return;
     pendingTab.current = null;
     runTab(p === "back");
+  };
+
+  /** 조합이 끝난 뒤 들어간 여는 괄호 뒤에 닫는 괄호를 넣고, 커서는 그 사이에 둔다. */
+  const closeAfterInput = (open: string) => {
+    const ta = ref.current;
+    if (!ta || ta.selectionStart !== ta.selectionEnd) return;
+    const c = ta.selectionStart;
+    if (ta.value[c - 1] !== open) return;
+    apply({ from: c, to: c, insert: PAIRS[open] ?? open, select: [c, c], original: "" });
+  };
+
+  /** 조합이 끝난 뒤 들어간 닫는 괄호 바로 뒤에 같은 괄호가 있으면(짝으로 넣어 둔 것) 뒤의 것을 지운다. */
+  const skipAfterInput = (close: string) => {
+    const ta = ref.current;
+    if (!ta || ta.selectionStart !== ta.selectionEnd) return;
+    const c = ta.selectionStart;
+    if (ta.value[c - 1] !== close || ta.value[c] !== close) return;
+    apply({ from: c, to: c + 1, insert: "", select: [c, c], original: close });
   };
 
   /** 조합이 끝난 뒤 들어간 트리거 글자(스페이스·Enter·구두점)로 커서 앞 단어를 푼다. */
@@ -236,6 +293,59 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
       return;
     }
 
+    // 따옴표 ' " 짝 맞추기. 여는 것과 닫는 것이 같은 글자라 따로 본다.
+    if (QUOTES.has(e.key)) {
+      if (!collapsed) {
+        // 선택한 글을 따옴표로 감싼다.
+        e.preventDefault();
+        const sel = ta.value.slice(s, en);
+        apply({ from: s, to: en, insert: e.key + sel + e.key, select: [s + 1, en + 1], original: sel });
+        return;
+      }
+      if (ta.value[s] === e.key) {
+        // 바로 뒤의 닫는 따옴표를 건너뛴다.
+        e.preventDefault();
+        select([s + 1, s + 1]);
+        return;
+      }
+      if (canPairQuote(ta.value, s)) {
+        e.preventDefault();
+        apply({ from: s, to: s, insert: e.key + e.key, select: [s + 1, s + 1], original: "" });
+        return;
+      }
+      // 글자 바로 뒤(patient's, don't)는 그냥 따옴표 하나만 들어간다.
+    }
+
+    // 괄호 짝 맞추기. ( [ { 를 치면 닫는 괄호를 함께 넣고 커서를 그 사이에 둔다.
+    // 글을 선택한 채 치면 선택한 글을 감싼다.
+    const close = PAIRS[e.key];
+    if (close) {
+      e.preventDefault();
+      const sel = ta.value.slice(s, en);
+      apply({ from: s, to: en, insert: e.key + sel + close, select: collapsed ? [s + 1, s + 1] : [s + 1, en + 1], original: sel });
+      return;
+    }
+    // 바로 뒤에 같은 닫는 괄호가 있으면 하나 더 넣지 않고 그 괄호를 건너뛴다.
+    // ) ] 는 앞 단어를 푸는 글자이기도 해서, 풀 것이 있으면 풀면서 건너뛴다.
+    if (collapsed && CLOSERS.has(e.key) && ta.value[s] === e.key) {
+      e.preventDefault();
+      const plan = TRIGGERS.has(e.key) ? planExpansion(ta.value, s, e.key, dict, today()) : null;
+      if (plan) {
+        const ed = { ...plan, to: s + 1 };
+        apply(ed);
+        done(ed);
+      } else {
+        select([s + 1, s + 1]);
+      }
+      return;
+    }
+    // 빈 괄호·따옴표 사이에서 Backspace: 둘을 함께 지운다.
+    if (e.key === "Backspace" && collapsed && s > 0 && isEmptyPair(ta.value[s - 1], ta.value[s])) {
+      e.preventDefault();
+      apply({ from: s - 1, to: s + 1, insert: "", select: [s - 1, s - 1], original: ta.value.slice(s - 1, s + 1) });
+      return;
+    }
+
     // -> 를 → 로.
     if (e.key === ">" && collapsed && ta.value[s - 1] === "-") {
       e.preventDefault();
@@ -257,12 +367,9 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
   return (
     <div className="editor">
       <div className="editor-bar">
-        <button type="button" className="primary" onClick={() => void copy()}>
-          전체 복사 <kbd>Ctrl+Enter</kbd>
-        </button>
         <button
           type="button"
-          className="ghost"
+          className="danger"
           onClick={() => {
             // 묻지 않고 바로 지운다. execCommand로 지워서 Ctrl+Z로 되살릴 수 있다.
             const ta = ref.current;
@@ -275,12 +382,15 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
             if (text.trim()) flash("지웠다. 잘못 지웠으면 Ctrl+Z로 되살린다.");
           }}
         >
-          지우기
+          새로 쓰기
         </button>
         <label className="autocopy" title="입력을 멈추고 1초 뒤 본문 전체를 클립보드에 복사한다. 실수로 창을 닫아도 붙여 넣어 되살릴 수 있다.">
           <input type="checkbox" checked={autoCopy} onChange={(e) => setAutoCopy(e.target.checked)} /> 자동 복사
           {autoCopy && (copyFailed ? <span className="bad"> 실패(창을 눌러 다시 시도)</span> : copiedAt && <span className="dim"> {copiedAt} 복사됨</span>)}
         </label>
+        <button type="button" onClick={() => void copy()}>
+          전체 복사 <kbd>Ctrl+Enter</kbd>
+        </button>
         <span className={left ? "fields bad" : "fields"}>채우지 않은 칸 {left}개</span>
         {status && <span className="banner ok inline">{status}</span>}
       </div>
@@ -288,29 +398,43 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
         <div className="note-wrap">
         <span
           className={`ime ${layout ?? "unknown"}`}
-          title="한/영 상태는 글자 키를 칠 때 짐작한다. 앱을 연 뒤 글자를 한 번 치기 전에는 ?로 보인다."
+          title="한/영 상태는 글자 키를 칠 때 짐작한다. 영문은 Caps Lock이 켜져 있으면 A, 꺼져 있으면 a. 앱을 연 뒤 글자를 한 번 치기 전에는 ?로 보인다."
         >
-          {layout === "ko" ? "한" : layout === "en" ? "A" : "?"}
-          {caps && layout !== "ko" && <span className="caps">Caps</span>}
+          {layout === "ko" ? "한" : layout === "en" ? (caps ? "A" : "a") : "?"}
+          {caps && layout === null && <span className="caps">Caps</span>}
         </span>
         <textarea
           ref={ref}
           className="note"
           value={text}
           spellCheck={false}
-          placeholder={"현병력, SOAP 경과 기록을 자유롭게 쓴다. 한/영은 바꾸지 않아도 된다.\n한글 상태 그대로: ㅅ → 오늘 · ㅇ → 어제 · ㅈ → 1주 · ㅡ → 1개월 · ㅛ → 1년 (다음에 스페이스)\nㅣㄷㅍ(LEV) → levetiracetam · ;내메(;soap) 다음 Tab → SOAP 틀"}
           onChange={(e) => {
             setText(e.target.value);
             setCaret(e.target.selectionEnd);
             // 영문 상태의 트리거는 onKeyDown에서 막고 풀므로 여기까지 오지 않는다.
             // 한글 조합을 끝내며 들어간 스페이스·Enter·구두점은 여기서 푼다.
             const ie = e.nativeEvent as InputEvent;
+            // 한글 조합을 끝내며 들어간 괄호(키 입력 단계에서 처리하지 못한 것)도 짝을 맞춘다.
+            if (!ie.isComposing && ie.inputType === "insertText" && ie.data) {
+              const d = ie.data;
+              const v = e.target.value;
+              const c = e.target.selectionEnd;
+              if (PAIRS[d]) window.setTimeout(() => closeAfterInput(d), 0);
+              else if ((CLOSERS.has(d) || QUOTES.has(d)) && v[c] === d) window.setTimeout(() => skipAfterInput(d), 0);
+              else if (QUOTES.has(d) && canPairQuote(v, c - 1) && !WORD_CHAR.test(v[c] ?? "")) window.setTimeout(() => closeAfterInput(d), 0);
+            }
             const trig = ie.inputType === "insertLineBreak" ? "\n" : ie.inputType === "insertText" ? ie.data : null;
             if (!ie.isComposing && trig && TRIGGERS.has(trig)) window.setTimeout(() => expandAfterInput(trig), 0);
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionEnd)}
-          onMouseDown={() => (last.current = null)}
-          onKeyDown={onKeyDown}
+          onMouseDown={() => {
+            last.current = null;
+            byMouse.current = true;
+          }}
+          onKeyDown={(e) => {
+            byMouse.current = false;
+            onKeyDown(e);
+          }}
           onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))}
           onCompositionStart={() => setLayout("ko")}
           onCompositionEnd={() => window.setTimeout(flushTab, 0)}
@@ -336,18 +460,27 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
         </aside>
       </div>
       <footer className="bottom">
-        <div className="who">자유 기록 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막 본문이 클립보드에 남는다)</div>
-        <div className="help">
-          <strong>키보드</strong>
-          <div>스페이스·Enter·, . ; : ) ] 를 치면 앞 단어를 푼다: t → 오늘 · d/dd/ddd → 1·2·3일 전 · d5 → 5일 · m/mm/mmm → 1·2·3개월 · m5 → 5개월 · w/ww/www → 1·2·3주 · w5 → 5주 · y/yy/yyy → 1·2·3년 · y5 → 5년 · 1205 → 올해 12-05 · 261205 → 2026-12-05 · 약어(LEV·lev 모두) → 풀어 쓴 말</div>
-          <div>;이름 다음 Tab → 스니펫 · Tab / Shift+Tab 다음·이전 «칸» · 칸이 없으면 Tab은 공백 두 개</div>
-          <div>푼 직후 Backspace → 원래 친 글자로 · Ctrl+Z도 된다 · Alt+1~9 후보 넣기 · -&gt; 는 →</div>
-          <div>
-            <strong>한/영을 바꾸지 않아도 된다.</strong> 한글 상태 그대로 치면 풀리고 자판도 한글로 남는다:{" "}
-            <b>ㅅ</b> 오늘 · <b>ㅇ</b>·ㅇㅇ·ㅇㅇㅇ 1·2·3일 전 · ㅇ5 5일 · <b>ㅈ</b>·ㅈㅈ·ㅈ5 1·2·5주 · <b>ㅡ</b>·ㅡㅡ·ㅡ5 1·2·5개월 · <b>ㅛ</b>·ㅛㅛ·ㅛ5 1·2·5년 ·
-            약어 ㅣㄷㅍ(LEV) · 스니펫 ;내메(;soap). 영문으로 바꿔 쳤다면 풀린 뒤 한/영을 다시 눌러야 한다. 단, Windows 보조 스크립트(windows/penfree-ime.ahk)를 띄우면 날짜·기간을 푼 뒤 자판이 한글로 돌아간다.
-            입력 칸 오른쪽 위에 지금 자판(한 / A)이 보인다.
-          </div>
+        <div className="who">노트패드 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막 본문이 클립보드에 남는다)</div>
+        <div className="tip">
+          <svg className="tip-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" strokeWidth="2" />
+            <line x1="8" y1="3" x2="8" y2="7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <line x1="16" y1="3" x2="16" y2="7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <span>
+            오늘 날짜: <kbd>t</kbd> (한글 상태 <kbd>ㅅ</kbd>) · 어제 날짜: <kbd>d</kbd> (한글 상태 <kbd>ㅇ</kbd>) · 그다음 <kbd>스페이스</kbd>나{" "}
+            <kbd>Enter</kbd>
+          </span>
+        </div>
+        <div className="tip">
+          <svg className="tip-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <line x1="15.4" y1="15.4" x2="21" y2="21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          </svg>
+          <span>
+            화면 확대·축소: <kbd>Ctrl</kbd> + 마우스 휠, 또는 <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>Ctrl</kbd> + <kbd>-</kbd> · 원래 크기: <kbd>Ctrl</kbd> + <kbd>0</kbd>
+          </span>
         </div>
       </footer>
     </div>

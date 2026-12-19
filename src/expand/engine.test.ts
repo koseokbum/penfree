@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DICT } from "../dict/defaults.ts";
 import type { Dict, Edit } from "./engine.ts";
-import { applyEdit, candidates, countFields, dictProblems, nextField, planExpansion, prevField, revertEdit } from "./engine.ts";
+import { acceptDefault, applyEdit, candidates, countFields, dictProblems, nextField, planExpansion, prevField, revertEdit } from "./engine.ts";
 
 const NOW = "2026-12-18";
 const dict: Dict = DEFAULT_DICT;
@@ -11,6 +11,38 @@ function type(text: string, trigger: string, d: Dict = dict): { out: string; edi
   const edit = planExpansion(text, text.length, trigger, d, NOW);
   return { out: edit ? applyEdit(text, edit) : text + (trigger === "\t" ? "" : trigger), edit };
 }
+
+describe("시각", () => {
+  it("HH:MM은 N시 N분", () => {
+    expect(type("내원 13:40", " ").out).toBe("내원 13시 40분 ");
+    expect(type("09:05", "\n").out).toBe("9시 5분\n");
+    expect(type("0:30", " ").out).toBe("0시 30분 ");
+    expect(type("23:59", " ").out).toBe("23시 59분 ");
+  });
+  it("정각은 N시", () => {
+    expect(type("13:00", " ").out).toBe("13시 ");
+  });
+  it("뒤에 붙은 구두점은 그대로 둔다", () => {
+    expect(type("(13:40)", " ").out).toBe("(13시 40분) ");
+    expect(type("13:40,", " ").out).toBe("13시 40분, ");
+  });
+  it("시각이 아니면 그대로", () => {
+    expect(type("24:00", " ").edit).toBeNull();
+    expect(type("13:60", " ").edit).toBeNull();
+    expect(type("2:1", " ").edit).toBeNull(); // 비율: 분이 두 자리가 아니다
+    expect(type("13:4", " ").edit).toBeNull();
+    expect(type("113:40", " ").edit).toBeNull();
+    expect(type("13:40:15", " ").edit).toBeNull();
+  });
+  it(": 를 치는 순간에는 앞 숫자를 바꾸지 않는다", () => {
+    expect(type("13", ":").edit).toBeNull();
+  });
+  it("푼 뒤 Backspace로 되돌릴 수 있고, 한글 자판 신호를 보낸다", () => {
+    const e = planExpansion("13:40", 5, " ", dict, NOW)!;
+    expect(e.korean).toBe(true);
+    expect(applyEdit("13시 40분 ", revertEdit(e))).toBe("13:40 ");
+  });
+});
 
 describe("날짜", () => {
   it("t는 오늘 날짜", () => {
@@ -158,6 +190,28 @@ describe("스니펫", () => {
     expect(out.slice(...prevField(out, second[0])!)).toBe("«주관적 호소»");
     expect(countFields(out)).toBe(4);
   });
+  it("기본값 칸 «=값»은 Tab으로 확정하고 다음 칸으로", () => {
+    const { out, edit } = type(";nex", "\t");
+    expect(out.slice(...edit!.select)).toBe("«=alert»");
+    const a = acceptDefault(out, ...edit!.select)!;
+    const out2 = applyEdit(out, a);
+    expect(out2.startsWith("[Neurologic Examination]\nM/S alert\n")).toBe(true);
+    expect(out2.slice(...a.select)).toBe("«=intact»");
+    // 마지막 칸을 확정하면 커서는 값 뒤
+    const t = "x («=-»)";
+    const b = acceptDefault(t, 3, 7)!;
+    expect(applyEdit(t, b)).toBe("x (-)");
+    expect(b.select).toEqual([4, 4]);
+  });
+  it("본문의 <<힌트>>·<<=값>>은 «힌트»·«=값» 칸이 된다", () => {
+    const d: Dict = { ...dict, snippets: [{ name: "t1", body: "M/S <<=alert>>\nC.C.: <<주 호소>>\na << b" }] };
+    const { out, edit } = type(";t1", "\t", d);
+    expect(out).toBe("M/S «=alert»\nC.C.: «주 호소»\na << b");
+    expect(out.slice(...edit!.select)).toBe("«=alert»");
+  });
+  it("힌트 칸 «…»은 Tab으로 확정하지 않는다", () => {
+    expect(acceptDefault("S: «주관적 호소»", 3, 11)).toBeNull();
+  });
   it("{today}는 오늘 날짜", () => {
     expect(type(";hpi", "\t").out.split("\n")[0]).toBe("[HPI] (2026-12-18)");
   });
@@ -189,7 +243,7 @@ describe("후보와 사전 점검", () => {
     expect(candidates("le", dict).map((c) => c.insert)).toEqual(["levetiracetam"]);
     expect(candidates("P", dict)).toEqual([]);
     expect(candidates("PH", dict).map((c) => c.insert)).toEqual(["phenytoin"]);
-    expect(candidates(";", dict).map((c) => c.label)).toEqual([";soap", ";hpi", ";sz"]);
+    expect(candidates(";", dict).map((c) => c.label)).toEqual([";soap", ";hpi", ";sz", ";nex"]);
   });
   it("기본 사전은 PER가 영어 낱말과 겹친다는 것만 알린다", () => {
     expect(dictProblems(dict)).toHaveLength(1);
