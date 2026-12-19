@@ -4,13 +4,112 @@
 
 ## 실행
 
+Node.js 22.12 이상이 필요하다(Vite 8과 vitest 5의 요구 사항).
+
 ```bash
 npm install
 npm run build
 npm start        # http://127.0.0.1:8788
 ```
 
-개발할 때는 `npm run dev`로 띄우고 `http://127.0.0.1:5174`를 연다. 포트는 원래 앱(8787·5173)과 겹치지 않게 정했다.
+개발할 때는 `npm run dev`로 띄우고 `http://127.0.0.1:5174`를 연다. 포트는 원래 앱(8787·5173)과 겹치지 않게 정했다. Windows에서는 아래 "Windows에서 실행하기"를 따른다.
+
+## Windows에서 실행하기
+
+병원 PC처럼 Windows 10·11에서 쓰는 순서다. 처음 한 번만 1~3을 하고, 그다음부터는 4만 하면 된다.
+
+### 1. 필요한 프로그램 설치 (처음 한 번)
+
+| 프로그램 | 받는 곳 | 메모 |
+|---|---|---|
+| Node.js (LTS, 22.12 이상) | https://nodejs.org | 설치 마법사에서 기본값 그대로 "Next". 설치 중 "Tools for Native Modules"는 켜지 않아도 된다 |
+| Git for Windows | https://git-scm.com/download/win | 기본값 그대로 설치. GitHub에서 코드를 받고 고친 판으로 갱신할 때 쓴다 |
+| Chrome 또는 Edge | (Windows에 Edge가 있다) | penfree를 여는 브라우저 |
+| AutoHotkey v2 (선택) | https://www.autohotkey.com | 날짜·기간을 푼 뒤 자판을 한글로 돌릴 때만. 아래 6 |
+
+설치가 끝나면 **새로** 명령 프롬프트(`Win+R` → `cmd`)를 열어 확인한다. 설치 전에 열어 둔 창은 새 프로그램을 찾지 못한다.
+
+```bat
+node --version
+npm --version
+git --version
+```
+
+`node --version`이 `v22.12.0`보다 낮으면 Node.js를 새로 설치한다. 병원 PC에서 설치가 막혀 있으면 전산팀에 이 표를 보여 주고 요청한다.
+
+### 2. 코드 받기 (처음 한 번)
+
+저장소는 비공개(private)이므로 GitHub 계정으로 로그인해야 받을 수 있다. 명령 프롬프트에서 받을 폴더로 가서 `git clone`을 실행한다. 처음이면 브라우저 로그인 창이 뜨고, 로그인하면 Windows가 그 정보를 기억한다.
+
+```bat
+cd %USERPROFILE%\Documents
+git clone https://github.com/koseokbum/penfree.git
+cd penfree
+```
+
+Git을 쓸 수 없으면 GitHub 저장소 화면에서 **Code → Download ZIP**으로 받아 압축을 풀어도 된다. 이때는 7의 `git pull` 대신 다시 ZIP을 받는다.
+
+### 3. 패키지 설치와 빌드 (처음 한 번, 그리고 갱신할 때마다)
+
+```bat
+cd %USERPROFILE%\Documents\penfree
+npm install
+npm run build
+```
+
+`npm install`은 인터넷에서 패키지를 받으므로 몇 분 걸릴 수 있다. 병원망에서 막히면(`ETIMEDOUT`, `ECONNREFUSED`) 병원 밖 네트워크에서 한 번 실행하거나 전산팀에 npm 레지스트리(`registry.npmjs.org`) 접속을 문의한다.
+
+### 4. 실행
+
+가장 쉬운 방법은 **`windows\start-penfree.bat`을 두 번 누르는 것**이다. 처음이면 패키지를 설치하고, 빌드한 뒤, 브라우저에 `http://127.0.0.1:8788`을 연다. 바탕 화면에 이 파일의 바로 가기를 만들어 두면 편하다.
+
+명령 프롬프트에서 직접 띄워도 된다.
+
+```bat
+cd %USERPROFILE%\Documents\penfree
+npm start
+```
+
+그다음 Chrome이나 Edge 주소 창에 `http://127.0.0.1:8788`을 친다. 즐겨찾기에 넣어 둔다.
+
+- 검은 창(명령 프롬프트)이 열려 있는 동안만 penfree가 열린다. 끄려면 그 창에서 `Ctrl+C`를 누르거나 창을 닫는다.
+- `127.0.0.1`은 이 PC 자신이다. 같은 병원망의 다른 PC에서는 열리지 않는다. Windows 방화벽 허용 창이 뜨면 "취소"해도 된다.
+- PowerShell에서 `npm`이 "이 시스템에서 스크립트를 실행할 수 없으므로"라며 막히면 PowerShell 대신 명령 프롬프트(`cmd`)를 쓰거나, `npm` 대신 `npm.cmd`를 친다.
+
+### 5. 처음 쓸 때 확인할 것
+
+1. 자유 기록 칸에 영문 상태로 `t`와 스페이스를 쳐서 오늘 날짜가 나오는지 본다.
+2. 한/영을 눌러 한글 상태로 `ㅇ2`와 스페이스를 쳐서 `2일`이 나오는지 본다. 칸 오른쪽 위 표시가 **한**으로 바뀌는지도 본다.
+3. 몇 글자 친 뒤 1초 기다렸다가 메모장에 `Ctrl+V` 해서 자동 복사가 되는지 본다.
+4. 사전 화면에서 약어를 하나 더하고 새로고침해서 남아 있는지 본다.
+
+사전은 **브라우저별로** 따로 저장된다(Chrome과 Edge는 서로 다른 사전). 한 브라우저만 쓰고, 사전을 고친 뒤에는 "JSON 내보내기"로 백업해 둔다.
+
+### 6. 날짜·기간을 푼 뒤 자판을 한글로 (선택)
+
+AutoHotkey v2를 설치하고 `windows\penfree-ime.ahk`를 두 번 누른다. 자세한 동작은 아래 "Windows: 날짜·기간을 푼 뒤 자판을 한글로" 절을 본다. 컴퓨터를 켤 때마다 띄우려면 `Win+R` → `shell:startup`을 열어 이 파일의 바로 가기를 둔다. `start-penfree.bat`의 바로 가기도 같은 폴더에 두면 켤 때 penfree까지 함께 뜬다.
+
+### 7. 고친 판으로 갱신
+
+```bat
+cd %USERPROFILE%\Documents\penfree
+git pull
+npm install
+npm run build
+```
+
+`start-penfree.bat`은 실행할 때마다 빌드하므로, `git pull` 뒤에는 `npm install`만 하고 bat을 다시 눌러도 된다. 사전은 브라우저에 있으므로 갱신해도 지워지지 않는다.
+
+### 문제가 생기면
+
+| 증상 | 원인과 해결 |
+|---|---|
+| `'node'은(는) 내부 또는 외부 명령...이 아닙니다` | Node.js가 없거나, 설치 전에 연 창이다. 설치 뒤 명령 프롬프트를 새로 연다 |
+| `Port 8788 is already in use` | penfree가 이미 다른 검은 창에서 돌고 있다. 그 창을 쓰거나 닫고 다시 띄운다 |
+| `npm install`이 오래 걸리다 실패 | 병원망이 npm 레지스트리를 막는다. 3의 메모를 본다 |
+| 브라우저에 "사이트에 연결할 수 없음" | 검은 창이 닫혔거나 아직 빌드 중이다. bat을 다시 누르고 `Opening http://127.0.0.1:8788`이 나온 뒤 새로고침한다 |
+| 약어가 안 풀린다 | 한글을 조합하는 중이면 스페이스를 한 번 더 친다. 사전 화면에서 그 약어가 있는지, "대소문자 구분"이 켜져 있지 않은지 본다 |
+| 자동 복사가 "실패" | 브라우저 창이 앞에 있지 않았다. 입력 칸을 한 번 누르고 다시 친다 |
 
 ## 무엇을 저장하나
 
@@ -91,7 +190,7 @@ npm start        # http://127.0.0.1:8788
 - 스크립트를 띄우지 않으면 창 제목이 잠깐 바뀌는 것 말고는 아무 일도 없다. 한글 상태 그대로 `ㅇ2`, `ㅡ3`처럼 치는 방법은 스크립트 없이도 된다.
 - 끄려면 H 아이콘을 오른쪽 단추로 눌러 Exit.
 
-이 스크립트는 macOS에서 작성했고 **Windows에서 아직 실행해 보지 않았다.** Microsoft 한국어 입력기 기준이다. 풀린 뒤 자판이 한글로 바뀌지 않으면 알려 준다.
+이 스크립트와 `start-penfree.bat`은 macOS에서 작성했고 **Windows에서 아직 실행해 보지 않았다.** Microsoft 한국어 입력기 기준이다. 풀린 뒤 자판이 한글로 바뀌지 않으면 알려 준다.
 
 ## 사전
 
@@ -131,6 +230,7 @@ npm start        # http://127.0.0.1:8788
 |---|---|
 | `src/expand/engine.ts` | 자유 기록의 확장 규칙(순수 함수). `engine.test.ts`가 시험한다 |
 | `src/expand/ime.ts` | 키 입력으로 한/영 자판을 짐작하는 함수 |
+| `windows/start-penfree.bat` | Windows에서 두 번 눌러 빌드하고 여는 실행 파일 |
 | `windows/penfree-ime.ahk` | Windows 보조 스크립트(AutoHotkey v2). 날짜·기간을 푼 뒤 자판을 한글로 |
 | `src/dict/` | 기본 사전(`defaults.ts`)과 저장·가져오기(`store.ts`) |
 | `src/ui/App.tsx` | 화면 고르기 띠 |
