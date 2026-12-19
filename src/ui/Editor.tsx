@@ -4,9 +4,9 @@ import type { Dict, Edit } from "../expand/engine.ts";
 import {
   TRIGGERS,
   acceptDefault,
+  deleteLines,
   applyEdit,
   candidates,
-  countFields,
   fillSnippet,
   nextField,
   planExpansion,
@@ -55,7 +55,6 @@ function isEmptyPair(a: string | undefined, b: string | undefined): boolean {
 export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
   const [text, setText] = useState("");
   const [caret, setCaret] = useState(0);
-  const [status, setStatus] = useState("");
   // 자판 표시: 키 입력으로 짐작한 한/영 상태와 Caps Lock.
   const [layout, setLayout] = useState<Layout | null>(null);
   const [caps, setCaps] = useState(false);
@@ -107,14 +106,9 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
     return () => window.clearTimeout(id);
   }, [text, autoCopy]);
 
-  const flash = (msg: string) => {
-    setStatus(msg);
-    window.setTimeout(() => setStatus((s) => (s === msg ? "" : s)), 6000);
-  };
 
   const { token, start } = tokenBefore(text, caret);
   const cands = useMemo(() => candidates(token, dict), [token, dict]);
-  const left = countFields(text);
 
   /** edit를 적용한다. execCommand로 넣어 브라우저의 Ctrl+Z 기록에 남긴다. */
   const apply = (e: Edit) => {
@@ -122,7 +116,7 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
     if (!ta) return;
     ta.focus();
     ta.setSelectionRange(e.from, e.to);
-    const ok = document.execCommand("insertText", false, e.insert);
+    const ok = e.insert ? document.execCommand("insertText", false, e.insert) : document.execCommand("delete");
     const place = () => {
       ta.setSelectionRange(e.select[0], e.select[1]);
       setCaret(e.select[1]);
@@ -155,11 +149,6 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
 
   const copy = async () => {
     await copyText(text);
-    flash(
-      left
-        ? `복사했다. 채우지 않은 칸 «…»이 ${left}개 남아 있다.`
-        : "복사했다. EMR에 붙여 넣는다. 이 앱은 기록을 저장하지 않는다.",
-    );
   };
 
   /**
@@ -272,6 +261,13 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
       void copy();
       return;
     }
+    // Ctrl+Shift+K: 줄 지우기 (VS Code와 같은 키). 한글 상태여도 같은 자리 키(code)로 본다.
+    if (mod && e.shiftKey && !e.altKey && e.code === "KeyK") {
+      e.preventDefault();
+      const del = deleteLines(ta.value, s, en);
+      if (del) apply(del);
+      return;
+    }
     if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
       if (pick(Number(e.code.slice(5)) - 1)) e.preventDefault();
       return;
@@ -379,7 +375,6 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
             if (!document.execCommand("delete")) setText("");
             setCaret(0);
             last.current = null;
-            if (text.trim()) flash("지웠다. 잘못 지웠으면 Ctrl+Z로 되살린다.");
           }}
         >
           새로 쓰기
@@ -391,8 +386,6 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
         <button type="button" onClick={() => void copy()}>
           전체 복사 <kbd>Ctrl+Enter</kbd>
         </button>
-        <span className={left ? "fields bad" : "fields"}>채우지 않은 칸 {left}개</span>
-        {status && <span className="banner ok inline">{status}</span>}
       </div>
       <div className="editor-body">
         <div className="note-wrap">

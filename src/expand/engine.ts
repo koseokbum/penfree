@@ -170,6 +170,36 @@ export function acceptDefault(text: string, selStart: number, selEnd: number): E
 }
 
 /** 남아 있는(채우지 않은) 칸 수. */
+/**
+ * Ctrl+Shift+K: 커서가 있는 줄(선택이 걸친 줄 모두)을 줄바꿈까지 지운다. 커서는 다음 줄의 같은 칸으로,
+ * 마지막 줄이면 윗줄의 같은 칸으로 간다. 지울 것이 없으면 null.
+ */
+export function deleteLines(text: string, selStart: number, selEnd: number): Edit | null {
+  if (!text) return null;
+  const lineStart = text.lastIndexOf("\n", selStart - 1) + 1;
+  // 선택이 다음 줄 맨 앞에서 끝나면 그 줄은 지우지 않는다.
+  const endPos = selEnd > selStart && text[selEnd - 1] === "\n" ? selEnd - 1 : selEnd;
+  const nlAt = text.indexOf("\n", endPos);
+  const col = selStart - lineStart;
+  let from: number, to: number, caret: number;
+  if (nlAt !== -1) {
+    from = lineStart;
+    to = nlAt + 1;
+    const nextEnd = text.indexOf("\n", to);
+    caret = from + Math.min(col, (nextEnd === -1 ? text.length : nextEnd) - to);
+  } else if (lineStart > 0) {
+    from = lineStart - 1; // 마지막 줄: 앞 줄바꿈을 함께 지운다
+    to = text.length;
+    const prevStart = text.lastIndexOf("\n", from - 1) + 1;
+    caret = prevStart + Math.min(col, from - prevStart);
+  } else {
+    from = 0;
+    to = text.length;
+    caret = 0;
+  }
+  return { from, to, insert: "", select: [caret, caret], original: text.slice(from, to) };
+}
+
 export function countFields(text: string): number {
   return text.match(/«[^«»\n]*»/g)?.length ?? 0;
 }

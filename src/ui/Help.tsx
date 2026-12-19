@@ -46,6 +46,7 @@ export function Help() {
           </tbody>
         </table>
         <p className="note-line">잘못 풀렸으면 바로 <kbd>Backspace</kbd>를 누르면 원래 친 글자로 돌아갑니다.</p>
+        <p className="note-line"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>: 커서가 있는 줄을 통째로 지웁니다(여러 줄을 선택했으면 그 줄들 모두). <kbd>Ctrl</kbd>+<kbd>Z</kbd>로 되살립니다.</p>
         <p className="note-line">
           괄호 <kbd>(</kbd> <kbd>[</kbd> <kbd>{"{"}</kbd>와 따옴표 <kbd>'</kbd> <kbd>"</kbd>를 치면 닫는 짝이 함께 들어가고 커서는 그 사이에 놓입니다. 닫는 괄호를 치면 이미 있는 것을 건너뛰고, 빈
           괄호·따옴표에서 <kbd>Backspace</kbd>를 누르면 둘 다 지워집니다. 글을 선택하고 치면 감쌉니다. 글자 바로 뒤의 작은따옴표(<code>patient's</code>, <code>don't</code>)는 하나만 들어갑니다.
@@ -87,6 +88,7 @@ export function Help() {
               <li><code>{"{today}"}</code> 넣는 날의 날짜</li>
             </ul>
           </li>
+          <li>처음에는 항발작약 약어(LEV, VPA, LTG 등)와 병원에서 흔한 약어(HTN, DM, s/p, f/u, FHx, N/V, SE, lnt 등)가 들어 있고, 스니펫은 ;soap, ;hpi, ;sz, ;nex가 있습니다. 예전부터 쓰던 사전에 이것을 더하려면 <b>기본 약어 합치기</b>를 누릅니다. 고친 것은 그대로 둡니다.</li>
           <li>고치는 즉시 저장됩니다. 다른 PC로 옮기거나 백업하려면 "예약어 사전(JSON) 내보내기 / 가져오기"를 씁니다.</li>
           <li>예약어에는 환자 정보를 넣지 마세요.</li>
         </ul>

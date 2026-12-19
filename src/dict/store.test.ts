@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import type { Dict } from "../expand/engine.ts";
+import { planExpansion } from "../expand/engine.ts";
+import { DEFAULT_DICT } from "./defaults.ts";
+import { mergeDefaults } from "./store.ts";
+
+const NOW = "2026-12-18";
+const type = (word: string, trig = " ", d: Dict = DEFAULT_DICT) => {
+  const e = planExpansion(word, word.length, trig, d, NOW);
+  return e ? e.insert : word + trig;
+};
+
+describe("기본 사전", () => {
+  it("약어 107개와 스니펫 4개", () => {
+    expect(DEFAULT_DICT.abbrevs).toHaveLength(107);
+    expect(DEFAULT_DICT.snippets.map((x) => x.name)).toEqual(["soap", "hpi", "sz", "nex"]);
+  });
+  it("약어를 풀어 쓴다", () => {
+    expect(type("LEV")).toBe("levetiracetam ");
+    expect(type("HTN")).toBe("hypertension ");
+    expect(type("dm,")).toBe("diabetes mellitus, ");
+    expect(type("s/p")).toBe("status post ");
+    expect(type("N/V")).toBe("nausea/vomiting ");
+    expect(type("se")).toBe("status epilepticus ");
+  });
+  it("lnt 뒤에는 빈칸이 하나만 생긴다", () => {
+    expect(type("lnt")).toBe("last normal time: ");
+  });
+  it("소문자가 영어 낱말·단위인 약어는 대문자일 때만 푼다", () => {
+    expect(type("CC")).toBe("chief complaint ");
+    expect(type("cc")).toBe("cc ");
+    expect(type("mg")).toBe("mg ");
+    expect(type("age")).toBe("age ");
+    expect(type("MG")).toBe("myasthenia gravis ");
+  });
+  it("흔한 한글 낱말은 약어로 읽지 않는다", () => {
+    for (const w of ["암", "긴", "이", "그", "수", "후", "전", "약", "등"]) expect(type(w)).toBe(w + " ");
+  });
+  it("키가 겹치지 않는다", () => {
+    const keys = DEFAULT_DICT.abbrevs.map((a) => a.key.toLowerCase());
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("기본 약어 합치기", () => {
+  it("없는 것만 덧붙이고 고친 것은 그대로 둔다", () => {
+    const mine: Dict = { version: 1, abbrevs: [{ key: "htn", text: "고혈압" }, { key: "XY", text: "내 약어" }], snippets: [{ name: "soap", body: "내 양식" }] };
+    const m = mergeDefaults(mine);
+    expect(m.abbrevs).toBe(DEFAULT_DICT.abbrevs.length - 1);
+    expect(m.snippets).toBe(DEFAULT_DICT.snippets.length - 1);
+    expect(m.dict.abbrevs[0]).toEqual({ key: "htn", text: "고혈압" });
+    expect(m.dict.snippets.find((s) => s.name === "soap")!.body).toBe("내 양식");
+    expect(mergeDefaults(m.dict).abbrevs).toBe(0);
+  });
+});

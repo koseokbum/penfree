@@ -1,8 +1,8 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Dict } from "../expand/engine.ts";
 import { dictProblems } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "../dict/defaults.ts";
-import { exportDict, parseDict } from "../dict/store.ts";
+import { exportDict, mergeDefaults, parseDict } from "../dict/store.ts";
 
 /** 사전(약어·스니펫) 편집. 고치는 즉시 저장된다(App이 localStorage에 쓴다). */
 export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict) => void }) {
@@ -23,6 +23,20 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
   };
   const problems = dictProblems(dict);
 
+  // 약어는 알파벳 순서(대소문자 무시)로 보여 준다. 저장 순서는 그대로 두므로 겹치는 약어는 여전히 앞의 것이 쓰인다.
+  // 치는 동안 줄이 자리를 옮기지 않게, 줄 수가 바뀌거나 사전을 통째로 바꿀 때·약어 칸을 다시 펼 때만 다시 정렬한다.
+  const [sortTick, setSortTick] = useState(0);
+  const resort = () => setSortTick((n) => n + 1);
+  const abbrevOrder = useMemo(
+    () =>
+      dict.abbrevs
+        .map((a, i) => ({ k: a.key, i }))
+        .sort((x, y) => (!x.k ? 1 : !y.k ? -1 : x.k.localeCompare(y.k, "en", { sensitivity: "base", numeric: true })))
+        .map((x) => x.i),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dict.abbrevs.length, sortTick],
+  );
+
   const setAbbrev = (i: number, k: "key" | "text", v: string) =>
     onChange({ ...dict, abbrevs: dict.abbrevs.map((a, j) => (j === i ? { ...a, [k]: k === "key" ? v.trim() : v } : a)) });
   const setSnippet = (i: number, k: "name" | "body", v: string) =>
@@ -32,6 +46,7 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
     try {
       const d = parseDict(JSON.parse(await f.text()));
       onChange(d);
+      resort();
       setStatus(`가져왔다: 약어 ${d.abbrevs.length}개, 스니펫 ${d.snippets.length}개.`);
     } catch (err) {
       setStatus(`가져오지 못했다: ${(err as Error).message}`);
@@ -56,10 +71,26 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
         />
         <button
           type="button"
+          title="기본 사전에 있는데 지금 사전에 없는 약어·스니펫만 뒤에 덧붙인다. 고친 것은 그대로 둔다."
+          onClick={() => {
+            const m = mergeDefaults(dict);
+            if (m.abbrevs + m.snippets === 0) setStatus("기본 약어·스니펫이 이미 모두 있다.");
+            else {
+              onChange(m.dict);
+              resort();
+              setStatus(`기본 사전에서 약어 ${m.abbrevs}개, 스니펫 ${m.snippets}개를 덧붙였다.`);
+            }
+          }}
+        >
+          기본 약어 합치기
+        </button>
+        <button
+          type="button"
           className="ghost"
           onClick={() => {
             if (window.confirm("사전을 처음 기본값으로 되돌릴까? 지금 사전은 사라진다(먼저 내보내 두면 안전하다).")) {
               onChange(structuredClone(DEFAULT_DICT));
+              resort();
               setStatus("기본 사전으로 되돌렸다.");
             }
           }}
@@ -77,7 +108,7 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
         </div>
       )}
 
-      <details className="dict-sec">
+      <details className="dict-sec" onToggle={(e) => e.currentTarget.open && resort()}>
         <summary>
           <h2>약어 <small>{dict.abbrevs.length}개 · 대소문자를 가리지 않는다(LEV·lev) · 단어 경계에서 풀린다</small></h2>
         </summary>
@@ -91,7 +122,7 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
             </tr>
           </thead>
           <tbody>
-            {dict.abbrevs.map((a, i) => (
+            {abbrevOrder.map((i) => dict.abbrevs[i]).map((a, n) => { const i = abbrevOrder[n]; return (
               <tr key={i}>
                 <td><input className="k" value={a.key} onChange={(e) => setAbbrev(i, "key", e.target.value)} /></td>
                 <td><input className="v" value={a.text} onChange={(e) => setAbbrev(i, "text", e.target.value)} /></td>
@@ -110,7 +141,7 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
                   </button>
                 </td>
               </tr>
-            ))}
+            ); })}
           </tbody>
         </table>
         <button type="button" className="mini add" onClick={() => onChange({ ...dict, abbrevs: [...dict.abbrevs, { key: "", text: "" }] })}>

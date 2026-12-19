@@ -42,3 +42,19 @@ export function exportDict(d: Dict): void {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+
+/**
+ * 기본 사전에 있지만 지금 사전에 없는 약어(대소문자 무시)와 스니펫(이름)을 뒤에 덧붙인다.
+ * 이미 있는 것은 고친 내용 그대로 둔다. 덧붙인 개수도 돌려준다.
+ */
+export function mergeDefaults(d: Dict): { dict: Dict; abbrevs: number; snippets: number } {
+  const keys = new Set(d.abbrevs.map((a) => a.key.toLowerCase()));
+  const names = new Set(d.snippets.map((s) => s.name));
+  const abbrevs = DEFAULT_DICT.abbrevs.filter((a) => !keys.has(a.key.toLowerCase()));
+  const snippets = DEFAULT_DICT.snippets.filter((s) => !names.has(s.name));
+  return {
+    dict: { ...d, abbrevs: [...d.abbrevs, ...structuredClone(abbrevs)], snippets: [...d.snippets, ...structuredClone(snippets)] },
+    abbrevs: abbrevs.length,
+    snippets: snippets.length,
+  };
+}

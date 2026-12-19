@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DICT } from "../dict/defaults.ts";
 import type { Dict, Edit } from "./engine.ts";
-import { acceptDefault, applyEdit, candidates, countFields, dictProblems, nextField, planExpansion, prevField, revertEdit } from "./engine.ts";
+import { acceptDefault, applyEdit, candidates, countFields, deleteLines, dictProblems, nextField, planExpansion, prevField, revertEdit } from "./engine.ts";
 
 const NOW = "2026-12-18";
 const dict: Dict = DEFAULT_DICT;
@@ -191,11 +191,12 @@ describe("스니펫", () => {
     expect(countFields(out)).toBe(4);
   });
   it("기본값 칸 «=값»은 Tab으로 확정하고 다음 칸으로", () => {
-    const { out, edit } = type(";nex", "\t");
+    const d: Dict = { ...dict, snippets: [{ name: "ex", body: "[Exam]\nM/S «=alert»\nattention : «=intact»" }] };
+    const { out, edit } = type(";ex", "\t", d);
     expect(out.slice(...edit!.select)).toBe("«=alert»");
     const a = acceptDefault(out, ...edit!.select)!;
     const out2 = applyEdit(out, a);
-    expect(out2.startsWith("[Neurologic Examination]\nM/S alert\n")).toBe(true);
+    expect(out2.startsWith("[Exam]\nM/S alert\n")).toBe(true);
     expect(out2.slice(...a.select)).toBe("«=intact»");
     // 마지막 칸을 확정하면 커서는 값 뒤
     const t = "x («=-»)";
@@ -242,12 +243,12 @@ describe("후보와 사전 점검", () => {
     expect(candidates("LE", dict).map((c) => c.insert)).toEqual(["levetiracetam"]);
     expect(candidates("le", dict).map((c) => c.insert)).toEqual(["levetiracetam"]);
     expect(candidates("P", dict)).toEqual([]);
-    expect(candidates("PH", dict).map((c) => c.insert)).toEqual(["phenytoin"]);
+    expect(candidates("PH", dict).map((c) => c.insert)).toEqual(["phenytoin", "past history"]);
     expect(candidates(";", dict).map((c) => c.label)).toEqual([";soap", ";hpi", ";sz", ";nex"]);
   });
-  it("기본 사전은 PER가 영어 낱말과 겹친다는 것만 알린다", () => {
-    expect(dictProblems(dict)).toHaveLength(1);
-    expect(dictProblems(dict)[0]).toContain("PER");
+  it("기본 사전은 알릴 문제가 없다", () => {
+    expect(dictProblems(dict)).toEqual([]);
+    expect(dictProblems({ ...dict, abbrevs: [{ key: "PER", text: "perampanel" }] })[0]).toContain("PER");
   });
   it("겹치는 키, 빈 키, 날짜와 겹치는 키를 알린다", () => {
     const bad: Dict = {
@@ -323,5 +324,30 @@ describe("한글 자판으로 친 약어·날짜", () => {
   it("사전 키가 한글이면 그대로 맞춘다", () => {
     const d: Dict = { version: 1, abbrevs: [{ key: "뇌전", text: "뇌전증" }], snippets: [] };
     expect(type("뇌전", " ", d).out).toBe("뇌전증 ");
+  });
+});
+
+describe("줄 지우기 (Ctrl+Shift+K)", () => {
+  const del = (text: string, s: number, e = s) => {
+    const x = deleteLines(text, s, e)!;
+    return { out: applyEdit(text, x), caret: x.select[0] };
+  };
+  it("커서가 있는 줄을 줄바꿈까지 지우고 다음 줄 같은 칸으로 간다", () => {
+    expect(del("aaa\nbbbb\ncc", 6)).toEqual({ out: "aaa\ncc", caret: 6 }); // bbbb의 2번째 칸 -> cc 끝(짧으면 줄 끝)
+    expect(del("aaa\nbbbb\ncccc", 5)).toEqual({ out: "aaa\ncccc", caret: 5 });
+  });
+  it("마지막 줄이면 앞 줄바꿈을 지우고 윗줄로 간다", () => {
+    expect(del("aaa\nbb", 5)).toEqual({ out: "aaa", caret: 1 });
+  });
+  it("한 줄뿐이면 다 지운다", () => {
+    expect(del("abc", 1)).toEqual({ out: "", caret: 0 });
+    expect(deleteLines("", 0, 0)).toBeNull();
+  });
+  it("선택이 걸친 줄을 모두 지운다. 다음 줄 맨 앞에서 끝난 선택은 그 줄을 남긴다", () => {
+    expect(del("a\nb\nc\nd", 2, 5).out).toBe("a\nd");
+    expect(del("a\nb\nc", 0, 2).out).toBe("b\nc");
+  });
+  it("빈 줄도 지운다", () => {
+    expect(del("a\n\nb", 2).out).toBe("a\nb");
   });
 });
