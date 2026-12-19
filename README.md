@@ -183,6 +183,9 @@ npm run desktop:build
 - 푼 직후 Backspace를 누르면 원래 친 글자로 돌아간다(`levetiracetam ` → `LEV `). Ctrl+Z(macOS는 Cmd+Z)도 된다.
 - 약어 앞 두 글자나 `;`를 치면 오른쪽에 사전의 후보가 뜬다. Alt+1~9나 마우스로 넣는다.
 - Ctrl+Shift+K(macOS는 Cmd+Shift+K): 커서가 있는 줄을 줄바꿈까지 지운다(VS Code와 같은 키). 여러 줄을 선택했으면 그 줄들을 모두 지운다. Ctrl+Z로 되살린다.
+- Alt+↑ / Alt+↓(macOS는 Option+↑ / Option+↓): 커서가 있는 줄을 한 줄 위/아래로 옮긴다(VS Code와 같은 키). 여러 줄을 선택했으면 그 줄들을 함께 옮긴다.
+- CBC 결과지 붙여 넣기: EMR에서 복사한 CBC 결과지를 붙여 넣으면 `CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)` 한 줄로 바뀐다. ↑↓는 결과지의 ▲▼(H/L)를 그대로 따르고 정상범위로 다시 판단하지 않는다. ANC 줄이 없으면 WBC × Seg%로 계산한다. WBC·Hemoglobin·Platelet 줄이 다 있어야 바꾸고, 아니면 그대로 붙여 넣는다. 바로 Backspace나 Ctrl+Z를 누르면 원문으로 돌아간다.
+- 전해질·신기능 결과지 붙여 넣기: `Electrolytes: BUN/Cr 15.2/0.38↓ (eGFR 99), Na/K 150.0/4.2` 한 줄로 바뀐다. BUN과 Creatinine이 함께 있거나 Na와 K가 함께 있어야 바꾼다. eGFR은 CKD-EPI 값을 반올림해 쓰고 MDRD는 뺀다. Cl·tCO2 줄이 있으면 `Na/K/Cl/tCO2`로 붙인다. CBC와 함께 복사하면 CBC 줄 아래에 이어서 두 줄로 넣는다.
 - Ctrl+Enter(macOS는 Cmd+Enter): 전체 복사.
 - 입력 칸 왼쪽 위에 지금 자판이 보인다: **한**(초록) / **a**·**A**(파랑, 영문. Caps Lock이 꺼져 있으면 a, 켜져 있으면 A) / **?**(아직 모름).
   - 웹 페이지는 Windows의 한/영 상태를 직접 읽을 수 없다. 그래서 글자 키를 칠 때 브라우저가 넘겨 주는 값으로 짐작한다(한글 상태에서는 Chrome·Edge가 글자 키를 `Process`로 넘긴다). 앱을 연 뒤 글자를 한 번 치기 전에는 `?`이고, 한/영 키를 누르면 바로 뒤집는다. 다른 창에서 한/영을 바꾸고 돌아오면 다음 글자를 칠 때까지 예전 상태가 보일 수 있다.
@@ -232,6 +235,7 @@ npm run desktop:build
 | 경로 | 내용 |
 |---|---|
 | `src/expand/engine.ts` | 노트패드의 확장 규칙(순수 함수). `engine.test.ts`가 시험한다 |
+| `src/expand/labs.ts` | 붙여 넣은 CBC·전해질 결과지를 한 줄로 줄인다. `labs.test.ts`가 시험한다 |
 | `src/expand/ime.ts` | 키 입력으로 한/영 자판을 짐작하는 함수 |
 | `windows/start-penfree.bat` | Windows에서 두 번 눌러 빌드하고 여는 실행 파일 |
 | `windows/penfree-ime.ahk` | Windows 보조 스크립트(AutoHotkey v2). 날짜·기간을 푼 뒤 자판을 한글로 |

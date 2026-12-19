@@ -169,6 +169,43 @@ export function acceptDefault(text: string, selStart: number, selEnd: number): E
   return { from: selStart, to: selEnd, insert: value, select: f ?? [after, after], original: m[0] };
 }
 
+/**
+ * Alt+↑/↓: 커서가 있는 줄(선택이 걸친 줄 모두)을 한 줄 위/아래로 옮긴다. 커서·선택도 함께 옮긴다.
+ * 맨 위 줄을 위로, 맨 아래 줄을 아래로 옮기려 하면 null.
+ */
+export function moveLines(text: string, selStart: number, selEnd: number, dir: "up" | "down"): Edit | null {
+  const start = text.lastIndexOf("\n", selStart - 1) + 1;
+  // 선택이 다음 줄 맨 앞에서 끝나면 그 줄은 옮기지 않는다.
+  const endPos = selEnd > selStart && text[selEnd - 1] === "\n" ? selEnd - 1 : selEnd;
+  const nl = text.indexOf("\n", endPos);
+  const end = nl === -1 ? text.length : nl; // 블록 끝(줄바꿈 앞)
+  const block = text.slice(start, end);
+  if (dir === "up") {
+    if (start === 0) return null;
+    const prevStart = text.lastIndexOf("\n", start - 2) + 1;
+    const prevLine = text.slice(prevStart, start - 1);
+    const shift = start - prevStart; // 윗줄 길이 + 줄바꿈
+    return {
+      from: prevStart,
+      to: end,
+      insert: block + "\n" + prevLine,
+      select: [selStart - shift, selEnd - shift],
+      original: text.slice(prevStart, end),
+    };
+  }
+  if (nl === -1) return null;
+  const nextEnd = text.indexOf("\n", end + 1);
+  const nextLine = text.slice(end + 1, nextEnd === -1 ? text.length : nextEnd);
+  const shift = nextLine.length + 1;
+  return {
+    from: start,
+    to: end + 1 + nextLine.length,
+    insert: nextLine + "\n" + block,
+    select: [selStart + shift, selEnd + shift],
+    original: text.slice(start, end + 1 + nextLine.length),
+  };
+}
+
 /** 남아 있는(채우지 않은) 칸 수. */
 /**
  * Ctrl+Shift+K: 커서가 있는 줄(선택이 걸친 줄 모두)을 줄바꿈까지 지운다. 커서는 다음 줄의 같은 칸으로,

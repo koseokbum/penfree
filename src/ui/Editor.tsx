@@ -5,6 +5,7 @@ import {
   TRIGGERS,
   acceptDefault,
   deleteLines,
+  moveLines,
   applyEdit,
   candidates,
   fillSnippet,
@@ -16,6 +17,7 @@ import {
 } from "../expand/engine.ts";
 import { today } from "../expand/dates.ts";
 import { detectLayout } from "../expand/ime.ts";
+import { summarizeLabs } from "../expand/labs.ts";
 import type { Layout } from "../expand/ime.ts";
 import { copyText } from "./copy.ts";
 import { keepCaretVisible } from "./caret.ts";
@@ -268,6 +270,13 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
       if (del) apply(del);
       return;
     }
+    // Alt+↑/↓: 줄 옮기기 (VS Code와 같은 키).
+    if (e.altKey && !mod && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+      e.preventDefault();
+      const mv = moveLines(ta.value, s, en, e.key === "ArrowUp" ? "up" : "down");
+      if (mv) apply(mv);
+      return;
+    }
     if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
       if (pick(Number(e.code.slice(5)) - 1)) e.preventDefault();
       return;
@@ -418,6 +427,19 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
             }
             const trig = ie.inputType === "insertLineBreak" ? "\n" : ie.inputType === "insertText" ? ie.data : null;
             if (!ie.isComposing && trig && TRIGGERS.has(trig)) window.setTimeout(() => expandAfterInput(trig), 0);
+          }}
+          onPaste={(e) => {
+            // EMR에서 복사한 CBC·전해질 결과지는 한 줄 요약으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
+            const pasted = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+            const summary = summarizeLabs(pasted);
+            if (!summary) return;
+            e.preventDefault();
+            const ta = e.currentTarget;
+            const from = ta.selectionStart;
+            const end = from + summary.length;
+            const ed: Edit = { from, to: ta.selectionEnd, insert: summary, select: [end, end], original: pasted };
+            apply(ed);
+            last.current = ed;
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionEnd)}
           onMouseDown={() => {

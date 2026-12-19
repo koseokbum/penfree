@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_DICT } from "../dict/defaults.ts";
 import type { Dict, Edit } from "./engine.ts";
-import { acceptDefault, applyEdit, candidates, countFields, deleteLines, dictProblems, nextField, planExpansion, prevField, revertEdit } from "./engine.ts";
+import { acceptDefault, applyEdit, candidates, countFields, deleteLines, moveLines, dictProblems, nextField, planExpansion, prevField, revertEdit } from "./engine.ts";
 
 const NOW = "2026-12-18";
 const dict: Dict = DEFAULT_DICT;
@@ -349,5 +349,29 @@ describe("줄 지우기 (Ctrl+Shift+K)", () => {
   });
   it("빈 줄도 지운다", () => {
     expect(del("a\n\nb", 2).out).toBe("a\nb");
+  });
+});
+
+describe("줄 옮기기 (Alt+↑/↓)", () => {
+  const mv = (text: string, dir: "up" | "down", s: number, e = s) => {
+    const x = moveLines(text, s, e, dir);
+    return x ? { out: applyEdit(text, x), sel: x.select } : null;
+  };
+  it("커서가 있는 줄을 위/아래로 옮기고 커서도 따라간다", () => {
+    expect(mv("aa\nbbb\ncc", "up", 4)).toEqual({ out: "bbb\naa\ncc", sel: [1, 1] });
+    expect(mv("aa\nbbb\ncc", "down", 4)).toEqual({ out: "aa\ncc\nbbb", sel: [7, 7] });
+  });
+  it("맨 위 줄은 위로, 맨 아래 줄은 아래로 못 간다", () => {
+    expect(mv("aa\nbb", "up", 1)).toBeNull();
+    expect(mv("aa\nbb", "down", 4)).toBeNull();
+    expect(mv("aa", "down", 0)).toBeNull();
+  });
+  it("선택이 걸친 줄을 함께 옮긴다. 다음 줄 맨 앞에서 끝난 선택은 그 줄을 빼고 옮긴다", () => {
+    expect(mv("a\nb\nc\nd", "up", 2, 5)!.out).toBe("b\nc\na\nd");
+    expect(mv("a\nb\nc\nd", "down", 2, 5)!.out).toBe("a\nd\nb\nc");
+    expect(mv("a\nb\nc", "down", 0, 2)!.out).toBe("b\na\nc");
+  });
+  it("빈 줄도 옮긴다", () => {
+    expect(mv("a\n\nb", "up", 2)!.out).toBe("\na\nb");
   });
 });

@@ -47,6 +47,7 @@ export function Help() {
         </table>
         <p className="note-line">잘못 풀렸으면 바로 <kbd>Backspace</kbd>를 누르면 원래 친 글자로 돌아갑니다.</p>
         <p className="note-line"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>: 커서가 있는 줄을 통째로 지웁니다(여러 줄을 선택했으면 그 줄들 모두). <kbd>Ctrl</kbd>+<kbd>Z</kbd>로 되살립니다.</p>
+        <p className="note-line"><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd>: 커서가 있는 줄을 한 줄 위/아래로 옮깁니다(여러 줄을 선택했으면 그 줄들을 함께). 누를 때마다 한 줄씩 움직입니다.</p>
         <p className="note-line">
           괄호 <kbd>(</kbd> <kbd>[</kbd> <kbd>{"{"}</kbd>와 따옴표 <kbd>'</kbd> <kbd>"</kbd>를 치면 닫는 짝이 함께 들어가고 커서는 그 사이에 놓입니다. 닫는 괄호를 치면 이미 있는 것을 건너뛰고, 빈
           괄호·따옴표에서 <kbd>Backspace</kbd>를 누르면 둘 다 지워집니다. 글을 선택하고 치면 감쌉니다. 글자 바로 뒤의 작은따옴표(<code>patient's</code>, <code>don't</code>)는 하나만 들어갑니다.
