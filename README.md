@@ -63,7 +63,7 @@ npm run build
 
 ### 4. 실행
 
-가장 쉬운 방법은 **`windows\start-penfree.bat`을 두 번 누르는 것**이다. 처음이면 패키지를 설치하고, 빌드한 뒤, 브라우저에 `http://127.0.0.1:8788`을 연다. 바탕 화면에 이 파일의 바로 가기를 만들어 두면 편하다.
+가장 쉬운 방법은 폴더 맨 위의 **`EzWriting4Dr.bat`을 두 번 누르는 것**이다(안에서 `windows\start-penfree.bat`을 부른다). 처음이면 패키지를 설치하고, 빌드한 뒤, 브라우저에 `http://127.0.0.1:8788`을 연다. 이미 떠 있으면 빌드하지 않고 브라우저만 연다. 바탕 화면에 이 파일의 바로 가기를 만들어 두면 편하다.
 
 명령 프롬프트에서 직접 띄워도 된다.
 
@@ -243,7 +243,7 @@ npm run desktop:build
 | `src/expand/engine.ts` | 노트패드의 확장 규칙(순수 함수). `engine.test.ts`가 시험한다 |
 | `src/expand/labs.ts` | 붙여 넣은 CBC·전해질 결과지를 한 줄로 줄인다. `labs.test.ts`가 시험한다 |
 | `src/expand/ime.ts` | 키 입력으로 한/영 자판을 짐작하는 함수 |
-| `windows/start-penfree.bat` | Windows에서 두 번 눌러 빌드하고 여는 실행 파일 |
+| `EzWriting4Dr.bat`, `windows/start-penfree.bat` | Windows에서 두 번 눌러 빌드하고 여는 실행 파일(앞의 것이 뒤의 것을 부른다) |
 | `windows/penfree-ime.ahk` | Windows 보조 스크립트(AutoHotkey v2). 날짜·기간을 푼 뒤 자판을 한글로 |
 | `src/dict/` | 기본 사전(`defaults.ts`)과 저장·가져오기(`store.ts`) |
 | `src/ui/App.tsx` | 화면 고르기 띠 |
