@@ -5,6 +5,21 @@ import { DEFAULT_DICT } from "./defaults.ts";
 // 저장 키는 앱 이름(EzWriting4Dr)을 바꾸기 전 그대로 둔다. 바꾸면 저장해 둔 사전이 사라진다.
 export const STORE_KEY = "penfree.dict.v1";
 
+/** 노트패드 위 띠에 두는 스니펫 단추의 수. */
+export const QUICK_SLOTS = 6;
+
+/** 스니펫 단추에 올린 스니펫 이름을 칸 수만큼 돌려준다. 빈 칸은 "". */
+export function quickOf(d: Dict): string[] {
+  return Array.from({ length: QUICK_SLOTS }, (_, i) => d.quick?.[i] ?? "");
+}
+
+/** n번 칸(0부터)에 name을 올린다. 이미 그 칸에 있으면 내리고, 다른 칸에 있었으면 그 칸은 비운다. */
+export function toggleQuick(d: Dict, n: number, name: string): Dict {
+  const cur = quickOf(d);
+  const off = cur[n] === name;
+  return { ...d, quick: cur.map((x, i) => (i === n ? (off ? "" : name) : x === name ? "" : x)) };
+}
+
 /** JSON 값을 사전으로 읽는다. 모양이 틀리면 오류를 던진다. */
 export function parseDict(raw: unknown): Dict {
   const o = raw as Partial<Dict> | null;
@@ -12,10 +27,13 @@ export function parseDict(raw: unknown): Dict {
     throw new Error("예약어 사전(JSON) 파일이 아니다 (abbrevs, snippets 배열이 있어야 한다).");
   }
   const str = (x: unknown) => (typeof x === "string" ? x : "");
+  const rawQuick: unknown[] = Array.isArray(o.quick) ? o.quick : [];
+  const quick = Array.from({ length: QUICK_SLOTS }, (_, i) => str(rawQuick[i]).trim());
   return {
     version: 1,
     abbrevs: o.abbrevs.map((a) => ({ key: str(a?.key).trim(), text: str(a?.text), ...(a?.exact === true ? { exact: true } : {}) })),
     snippets: o.snippets.map((s) => ({ name: str(s?.name).trim(), body: str(s?.body) })),
+    ...(quick.some(Boolean) ? { quick } : {}),
   };
 }
 

@@ -1,108 +1,220 @@
-/** 간단 사용법. 처음 쓰는 사람이 한 화면에서 훑어볼 수 있게 핵심만 둔다(자세한 것은 README). */
+/** 사용법. 처음 쓰는 의사가 위에서부터 읽으면 바로 쓸 수 있게, 진료 흐름 순서로 쉬운 말로 적는다(자세한 것은 README). */
 export function Help() {
   return (
     <div className="guide">
-      <h1>간단 사용법</h1>
-      <section className="intro">
-        <p>
-          이 앱은 의사들이 진료실에서 의무기록을 작성하는 보조 도구로 다음을 염두에 두고 만들었습니다. 사실은 코드용 텍스트 에디터의 기능을 많이
-          빌려왔다.
-        </p>
-        <ul>
-          <li>노안이 됨에 따라 EMR의 작은 글씨가 흐리고 잘 보이지 않는 것이 불편했다.</li>
-          <li>날짜와 시각 정보를 입력하는 것이 까다로웠다.</li>
-          <li>자기가 사용하는 약어를 등록하여 사용하고, 그 약어가 공식어로 풀린 다음 입력할 수 있게 했다.</li>
-          <li>작은따옴표, 큰따옴표, 괄호 등은 자동 닫힘이 가능하게 했다.</li>
-          <li>예약어와 스니펫을 파일(JSON 포맷)으로 공유할 수 있도록 했다.</li>
-          <li>입력한 텍스트는 기본적으로 자동으로 클립보드에 저장되기 때문에 바로 EMR에 붙일 수 있습니다.</li>
-        </ul>
-      </section>
+      <h1>사용법</h1>
       <p className="lead">
-        진료 기록을 메모장처럼 쓰면서 날짜·약어·스니펫을 바로 풀어 쓰는 도구입니다. 다 쓴 글은 복사해서 EMR에 붙여 넣습니다.
+        진료 기록을 큰 글씨의 메모장에 편하게 쓰고, 다 쓴 글을 복사해서 EMR에 붙여 넣는 도구입니다. 날짜, 약어, 자주 쓰는 문장은 몇 글자만 쳐도
+        자동으로 완성됩니다.
       </p>
 
+      <section className="intro">
+        <h2>이런 불편을 줄이려고 만들었습니다</h2>
+        <ul>
+          <li>EMR의 글씨가 작아서 잘 보이지 않는다. → 글씨를 원하는 만큼 키워서 씁니다.</li>
+          <li>날짜와 시각을 일일이 치기 번거롭다. → <code>t</code> 한 글자가 오늘 날짜가 됩니다.</li>
+          <li>약어로 빨리 쓰고 싶지만 기록에는 정식 용어를 남기고 싶다. → 약어를 치면 정식 용어로 바뀝니다.</li>
+          <li>신경학적 검사처럼 매번 같은 틀을 다시 쓴다. → 틀을 등록해 두고 한 번에 불러옵니다.</li>
+          <li>검사 결과를 옮겨 적기 번거롭다. → 결과지를 붙여 넣으면 한 줄로 정리됩니다.</li>
+        </ul>
+      </section>
+
       <section>
-        <h2>1. 노트패드에서 쓰기</h2>
+        <h2>1. 기본 순서: 쓰고 → 복사하고 → EMR에 붙여 넣기</h2>
+        <ul>
+          <li>
+            <b>노트패드</b> 화면에는 글 쓰는 칸이 <b>세 개</b> 있습니다. EMR 경과기록의 세 칸에 하나씩 맞춰 쓰면 됩니다. 한 칸만 써도 됩니다.
+          </li>
+          <li>다 썼으면 칸 오른쪽 위의 <b>복사</b>를 누르고, EMR의 해당 칸에서 <kbd>Ctrl</kbd>+<kbd>V</kbd>로 붙여 넣습니다.</li>
+          <li>다음 환자로 넘어갈 때는 <b>새로 쓰기</b>를 눌러 세 칸을 한꺼번에 비웁니다.</li>
+        </ul>
+        <p className="note-line">
+          <b>쓴 글은 어디에도 저장되지 않습니다.</b> 창을 닫거나 새로고침하면 사라지므로, 다 쓰면 바로 EMR에 붙여 넣으세요.
+        </p>
+      </section>
+
+      <section>
+        <h2>2. 날짜와 기간을 빨리 넣기</h2>
         <p>
-          단어를 치고 <kbd>스페이스</kbd>·<kbd>Enter</kbd>나 구두점을 치면 그 단어가 풀립니다. <b>한/영을 바꾸지 않아도 됩니다.</b> 한글
-          상태 그대로 쳐도 같은 자리의 영문으로 읽습니다.
+          아래 글자를 치고 <kbd>스페이스</kbd>나 <kbd>Enter</kbd>를 누르면 바뀝니다. <b>한/영을 바꿀 필요가 없습니다.</b> 한글 상태에서 같은 자리의
+          글쇠(예: <code>t</code> 자리의 <code>ㅅ</code>)를 쳐도 똑같이 바뀝니다.
         </p>
         <table>
           <thead>
             <tr>
-              <th>치는 것</th>
-              <th>한글 상태</th>
-              <th>결과</th>
+              <th>치는 글자</th>
+              <th>한글 상태에서는</th>
+              <th>바뀌는 내용</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td><code>t</code></td><td><code>ㅅ</code></td><td>오늘 날짜</td></tr>
-            <tr><td><code>d</code> · <code>dd</code> · <code>ddd</code></td><td><code>ㅇ</code> · <code>ㅇㅇ</code></td><td>1·2·3일 전 날짜</td></tr>
-            <tr><td><code>w3</code> · <code>m6</code> · <code>y2</code></td><td><code>ㅈ3</code> · <code>ㅡ6</code> · <code>ㅛ2</code></td><td>3주 · 6개월 · 2년</td></tr>
-            <tr><td><code>1205</code> · <code>261205</code></td><td></td><td>올해-12-05 · 2026-12-05</td></tr>
-            <tr><td><code>13:40</code> · <code>09:05</code></td><td></td><td>13시 40분 · 9시 5분</td></tr>
-            <tr><td><code>LEV</code> (약어)</td><td><code>ㅣㄷㅍ</code></td><td>levetiracetam</td></tr>
-            <tr><td><code>;nex</code> 다음 <kbd>Tab</kbd></td><td><code>;ㅜㄷㅌ</code></td><td>스니펫(미리 등록한 글 틀)</td></tr>
+            <tr><td><code>t</code></td><td><code>ㅅ</code></td><td>오늘 날짜 (예: 2026-12-21)</td></tr>
+            <tr><td><code>d</code> · <code>dd</code> · <code>ddd</code></td><td><code>ㅇ</code> · <code>ㅇㅇ</code> · <code>ㅇㅇㅇ</code></td><td>어제 · 그제 · 3일 전 날짜</td></tr>
+            <tr><td><code>d5</code> · <code>w3</code> · <code>m6</code> · <code>y2</code></td><td><code>ㅇ5</code> · <code>ㅈ3</code> · <code>ㅡ6</code> · <code>ㅛ2</code></td><td>5일 · 3주 · 6개월 · 2년</td></tr>
+            <tr><td><code>1205</code> · <code>261205</code></td><td></td><td>올해 12월 5일 · 2026-12-05</td></tr>
+            <tr><td><code>13:40</code></td><td></td><td>13시 40분</td></tr>
           </tbody>
         </table>
-        <p className="note-line">잘못 풀렸으면 바로 <kbd>Backspace</kbd>를 누르면 원래 친 글자로 돌아갑니다.</p>
-        <p className="note-line"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>: 커서가 있는 줄을 통째로 지웁니다(여러 줄을 선택했으면 그 줄들 모두). <kbd>Ctrl</kbd>+<kbd>Z</kbd>로 되살립니다.</p>
-        <p className="note-line"><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd>: 커서가 있는 줄을 한 줄 위/아래로 옮깁니다(여러 줄을 선택했으면 그 줄들을 함께). 누를 때마다 한 줄씩 움직입니다.</p>
         <p className="note-line">
-          괄호 <kbd>(</kbd> <kbd>[</kbd> <kbd>{"{"}</kbd>와 따옴표 <kbd>'</kbd> <kbd>"</kbd>를 치면 닫는 짝이 함께 들어가고 커서는 그 사이에 놓입니다. 닫는 괄호를 치면 이미 있는 것을 건너뛰고, 빈
-          괄호·따옴표에서 <kbd>Backspace</kbd>를 누르면 둘 다 지워집니다. 글을 선택하고 치면 감쌉니다. 글자 바로 뒤의 작은따옴표(<code>patient's</code>, <code>don't</code>)는 하나만 들어갑니다.
+          <code>3 mm</code>, <code>2 w</code>처럼 숫자 뒤에 쓴 글자는 단위로 보고 바꾸지 않습니다.
         </p>
       </section>
 
       <section>
-        <h2>2. 스니펫의 칸 채우기</h2>
+        <h2>3. 약어를 치면 정식 용어로</h2>
         <ul>
-          <li>스니펫을 넣으면 첫 칸이 선택됩니다. 그대로 치면 그 칸이 바뀝니다.</li>
-          <li><kbd>Tab</kbd> 다음 칸 · <kbd>Shift</kbd>+<kbd>Tab</kbd> 이전 칸</li>
           <li>
-            정상값이 든 칸(<code>«=intact»</code>)은 <kbd>Tab</kbd>만 누르면 그 값으로 확정되고 다음 칸으로 갑니다. 이상 소견만 덮어 쓰면 됩니다.
+            등록된 약어를 치고 <kbd>스페이스</kbd>·<kbd>Enter</kbd>나 쉼표·마침표를 치면 정식 용어로 바뀝니다. 예: <code>LEV</code> → <code>levetiracetam</code>,{" "}
+            <code>HTN</code> → <code>hypertension</code>
           </li>
-          <li>빈 칸(<code>«주 호소»</code>)은 직접 채워야 합니다. 남아 있으면 복사할 때 개수를 알려 줍니다.</li>
+          <li>대문자·소문자는 가리지 않습니다(<code>lev</code>도 됩니다). 한글 상태로 쳐도 됩니다(<code>ㅣㄷㅍ</code>).</li>
+          <li>
+            <b>원하지 않게 바뀌었으면 바로 <kbd>Backspace</kbd></b>를 한 번 누르세요. 원래 친 글자로 돌아갑니다.
+          </li>
+          <li>약어 앞 두 글자를 치면 오른쪽 <b>후보</b>에 등록된 약어가 보입니다. 마우스로 누르거나 <kbd>Alt</kbd>+<kbd>1</kbd>~<kbd>9</kbd>로 넣습니다.</li>
+          <li>처음에 약 100개의 흔한 약어가 들어 있습니다. 자기 약어는 <b>예약어 등록</b>에서 더합니다(8번).</li>
         </ul>
       </section>
 
       <section>
-        <h2>3. 복사해서 EMR에 붙여 넣기</h2>
+        <h2>4. 자주 쓰는 글 틀(스니펫) 불러오기</h2>
+        <p>SOAP 틀이나 신경학적 검사 정상 소견처럼 매번 쓰는 글을 등록해 두고 한 번에 불러옵니다. 이것을 스니펫이라고 부릅니다.</p>
         <ul>
-          <li><kbd>Ctrl</kbd>+<kbd>Enter</kbd> 또는 "전체 복사" → EMR에서 <kbd>Ctrl</kbd>+<kbd>V</kbd></li>
-          <li>"자동 복사"를 켜 두면 입력을 멈추고 1초 뒤 본문 전체가 클립보드에 들어갑니다.</li>
           <li>
-            <b>쓴 글은 저장되지 않습니다.</b> 창을 닫거나 새로고침하면 사라지므로, 다 쓰면 바로 EMR에 붙여 넣으세요.
+            <b>불러오기:</b> <code>;</code>와 이름을 치고 <kbd>Tab</kbd>을 누릅니다. 예: <code>;nex</code> <kbd>Tab</kbd> → 신경학적 검사 틀
           </li>
+          <li>
+            <b>단추로 불러오기:</b> 자주 쓰는 스니펫 6개는 노트패드 위쪽의 단추에 올려 두고 마우스로 눌러 넣을 수 있습니다. 올리는 방법은 8번에 있습니다.
+          </li>
+          <li>
+            <b>빈칸 채우기:</b> 틀을 넣으면 첫 번째 빈칸이 선택됩니다. 그대로 글을 쓰면 빈칸이 채워지고, <kbd>Tab</kbd>을 누르면 다음 빈칸으로 갑니다(
+            <kbd>Shift</kbd>+<kbd>Tab</kbd>은 이전 빈칸).
+          </li>
+          <li>
+            <b>정상 소견이 미리 든 칸:</b> <kbd>Tab</kbd>만 누르면 정상 소견이 그대로 들어가고 다음 칸으로 갑니다. 이상 소견이 있는 칸만 고쳐 쓰면 됩니다.
+          </li>
+        </ul>
+        <p className="note-line">처음에는 <code>;soap</code>, <code>;hpi</code>(현병력), <code>;sz</code>(발작 양상), <code>;nex</code>(신경학적 검사)가 들어 있습니다.</p>
+      </section>
+
+      <section>
+        <h2>5. 검사 결과지를 붙여 넣으면 한 줄로 정리</h2>
+        <p>EMR의 검사 결과 화면에서 결과를 복사해 노트패드에 붙여 넣으면(<kbd>Ctrl</kbd>+<kbd>V</kbd>) 자동으로 한 줄 요약이 됩니다.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>붙여 넣는 결과지</th>
+              <th>정리된 모습</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>CBC</td><td><code>CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)</code></td></tr>
+            <tr><td>BUN/Cr, 전해질</td><td><code>Electrolytes: BUN/Cr 15.2/0.38↓ (eGFR 99), Na/K 150.0/4.2</code></td></tr>
+            <tr><td>일반화학(간기능 등)</td><td><code>Blood chemistry: TP/Alb 7.0/4.2, Glu 92, AST/ALT 22/9, …</code></td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>↑↓는 결과지의 ▲▼ 표시를 그대로 옮긴 것입니다. 앱이 정상 범위를 따로 판단하지 않습니다.</li>
+          <li>원문 그대로 붙이고 싶으면 붙여 넣은 직후 <kbd>Backspace</kbd>를 누르세요.</li>
+          <li>정리된 숫자는 EMR에 옮기기 전에 원래 결과와 한 번 확인하세요.</li>
         </ul>
       </section>
 
       <section>
-        <h2>4. 예약어 등록 (약어·스니펫 만들기)</h2>
+        <h2>6. 복사해서 EMR에 붙여 넣기</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>하고 싶은 일</th>
+              <th>방법</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>1 · 2 · 3번 칸 복사</td><td>칸 오른쪽 위 <b>복사</b>, 또는 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd></td></tr>
+            <tr><td>지금 쓰고 있는 칸 복사</td><td><b>지금 칸 복사</b>, 또는 <kbd>Ctrl</kbd>+<kbd>Enter</kbd></td></tr>
+            <tr><td>EMR에 붙여 넣기</td><td>EMR의 해당 칸을 누르고 <kbd>Ctrl</kbd>+<kbd>V</kbd></td></tr>
+            <tr><td>세 칸 모두 비우기</td><td><b>새로 쓰기</b>, 또는 <kbd>Alt</kbd>+<kbd>N</kbd></td></tr>
+          </tbody>
+        </table>
         <ul>
-          <li><b>약어:</b> 약어와 풀어 쓴 말을 적습니다. 예: <code>LEV</code> → <code>levetiracetam</code></li>
+          <li>복사가 되면 위쪽에 <b>"2번 칸 12:44:08 복사됨"</b>처럼 초록색으로 표시됩니다. 어느 칸이 복사되었는지 여기서 확인합니다.</li>
           <li>
-            <b>스니펫:</b> 이름과 본문을 적습니다. 이름이 <code>nex</code>면 <code>;nex</code> 다음 <kbd>Tab</kbd>으로 넣습니다. 본문에 쓸 수 있는 표시:
+            <b>자동 복사</b>가 켜져 있으면 글을 쓰다 멈추고 1초 뒤 그 칸이 저절로 복사됩니다. 한 칸만 쓸 때는 복사 단추를 누를 필요 없이 바로 EMR에 붙여
+            넣으면 됩니다.
+          </li>
+          <li>새로 쓰기는 묻지 않고 바로 지웁니다. 잘못 눌렀으면 그 칸에서 <kbd>Ctrl</kbd>+<kbd>Z</kbd>를 누르면 되살아납니다.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>7. 알아 두면 편한 키</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>키</th>
+              <th>하는 일</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><kbd>Backspace</kbd> (바뀐 직후)</td><td>자동으로 바뀐 날짜·약어·검사 요약을 원래대로 되돌립니다.</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>방금 한 일을 취소합니다.</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></td><td>커서가 있는 줄을 통째로 지웁니다.</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd></td><td>커서가 있는 줄을 한 줄 위/아래로 옮깁니다.</td></tr>
+            <tr><td><kbd>-</kbd> 다음 <kbd>&gt;</kbd></td><td>화살표 →가 됩니다.</td></tr>
+          </tbody>
+        </table>
+        <p className="note-line">
+          괄호 <kbd>(</kbd> <kbd>[</kbd> <kbd>{"{"}</kbd>나 따옴표 <kbd>'</kbd> <kbd>"</kbd>를 치면 닫는 짝이 함께 들어가고 커서는 그 사이에 놓입니다. 글을 선택한 채 치면 그 글을
+          감쌉니다.
+        </p>
+      </section>
+
+      <section>
+        <h2>8. 내 약어와 스니펫 등록하기 (예약어 등록)</h2>
+        <ul>
+          <li>
+            <b>약어 추가:</b> "약어"를 펼치고 <b>+ 약어 추가</b>를 눌러, 약어와 풀어 쓴 말을 적습니다. 예: <code>LEV</code> / <code>levetiracetam</code>
+          </li>
+          <li>
+            <b>스니펫 추가:</b> "스니펫"을 펼치고 <b>+ 스니펫 추가</b>를 눌러, 이름과 본문을 적습니다. 이름을 <code>nex</code>로 지으면 노트패드에서{" "}
+            <code>;nex</code> <kbd>Tab</kbd>으로 불러옵니다. 본문에는 아래 표시를 쓸 수 있습니다.
             <ul>
-              <li><code>{"<<힌트>>"}</code> 직접 채울 칸</li>
-              <li><code>{"<<=정상값>>"}</code> <kbd>Tab</kbd>으로 확정하는 기본값 칸 (<code>{"<<=>>"}</code>는 비워 두는 칸)</li>
-              <li><code>{"{today}"}</code> 넣는 날의 날짜</li>
+              <li><code>{"<<주 호소>>"}</code> 불러온 뒤 직접 채울 빈칸(안의 글은 무엇을 쓸지 알려 주는 안내입니다)</li>
+              <li><code>{"<<=intact>>"}</code> 정상 소견이 미리 든 칸(<kbd>Tab</kbd>만 누르면 <code>intact</code>가 들어갑니다)</li>
+              <li><code>{"{today}"}</code> 불러오는 날의 날짜</li>
             </ul>
           </li>
-          <li>처음에는 항발작약 약어(LEV, VPA, LTG 등)와 병원에서 흔한 약어(HTN, DM, s/p, f/u, FHx, N/V, SE, lnt 등)가 들어 있고, 스니펫은 ;soap, ;hpi, ;sz, ;nex가 있습니다. 예전부터 쓰던 사전에 이것을 더하려면 <b>기본 약어 합치기</b>를 누릅니다. 고친 것은 그대로 둡니다.</li>
-          <li>고치는 즉시 저장됩니다. 다른 PC로 옮기거나 백업하려면 "예약어 사전(JSON) 내보내기 / 가져오기"를 씁니다.</li>
-          <li>예약어에는 환자 정보를 넣지 마세요.</li>
+          <li>
+            <b>스니펫 단추에 올리기:</b> 스니펫 줄에 있는 숫자 <b>1~6</b>를 누르면 노트패드 위쪽의 그 번호 단추에 올라갑니다. 한 번 더 누르면 내려갑니다.
+          </li>
+          <li>고치면 바로 저장됩니다. 따로 저장 단추를 누를 필요가 없습니다.</li>
+          <li>
+            <b>다른 PC로 옮기거나 동료와 나누기:</b> <b>예약어 사전(JSON) 내보내기</b>로 파일을 받아, 다른 PC에서 <b>가져오기</b>로 엽니다. 백업용으로도 가끔
+            내보내 두세요.
+          </li>
+          <li><b>기본 약어 합치기</b>는 앱에 처음 들어 있던 약어 중 지금 없는 것만 다시 넣습니다. 내가 고친 것은 그대로 둡니다.</li>
         </ul>
+        <p className="note-line">
+          <b>약어와 스니펫에는 환자 이름·등록번호 같은 환자 정보를 넣지 마세요.</b> 이 내용은 PC에 계속 저장됩니다.
+        </p>
       </section>
 
       <section>
-        <h2>5. 화면</h2>
+        <h2>9. 화면 보기</h2>
         <ul>
-          <li>입력 칸 왼쪽 위 표시: <b>한</b> 한글 · <b>a</b> 영문 · <b>A</b> 영문 Caps Lock · <b>?</b> 아직 모름(글자를 한 번 치면 보입니다)</li>
-          <li>오른쪽 위 <b>라이트 · 다크</b>로 화면 밝기를 고릅니다. 처음에는 Windows 밝기 설정을 따릅니다.</li>
-          <li><kbd>Ctrl</kbd>+휠 또는 <kbd>Ctrl</kbd>+<kbd>+</kbd>/<kbd>-</kbd>로 글자 크기, <kbd>Ctrl</kbd>+<kbd>0</kbd>으로 원래 크기</li>
+          <li>
+            <b>글씨 크기:</b> <kbd>Ctrl</kbd>을 누른 채 마우스 휠을 굴리거나 <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd>를 누릅니다. <kbd>Ctrl</kbd>+<kbd>0</kbd>은 원래 크기입니다.
+          </li>
+          <li><b>밝기:</b> 오른쪽 위의 <b>다크 · 라이트</b>로 고릅니다. 처음에는 다크입니다.</li>
+          <li>
+            <b>한/영 표시:</b> 지금 쓰는 칸의 왼쪽 위에 <b>한</b>(한글) · <b>a</b>(영문) · <b>A</b>(영문, Caps Lock 켜짐)가 보입니다. <b>?</b>는 아직 모른다는 뜻이며 글자를 한 번
+            치면 바뀝니다.
+          </li>
+          <li><b>칸 번호:</b> 각 칸 왼쪽 위의 숫자가 칸 번호이고, 지금 쓰는 칸은 파란색으로 표시됩니다.</li>
         </ul>
       </section>
+
+      <p className="credit">만든 사람: NR sbko</p>
     </div>
   );
 }

@@ -13,6 +13,7 @@
   --accent: #1f5fbf;
   --ring: rgba(31, 95, 191, 0.15);
   --bar: #1f5fbf;         /* 위쪽 배너 */
+  --bar-grad: linear-gradient(100deg, #0d2f7a 0%, #1f5fbf 40%, #18b4d8 100%); /* 배너 바탕: 왼쪽 짙은 파랑에서 오른쪽 밝은 청록빛 파랑으로 */
   --bad: #b3261e;         /* 빨강 글씨 */
   --bad-fill: #b3261e;    /* 흰 글씨를 얹는 빨강 바탕 */
   --bad-fill-hover: #8c1d17;
@@ -37,6 +38,7 @@
   --accent: #4a86e8;
   --ring: rgba(74, 134, 232, 0.3);
   --bar: #18427f;
+  --bar-grad: linear-gradient(100deg, #081a3d 0%, #18427f 40%, #1791b3 100%);
   --bad: #f2867c;
   --bad-fill: #b3261e;
   --bad-fill-hover: #d0352b;
@@ -82,7 +84,7 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 .dim { color: var(--dim); }
 
 /* ---- EzWriting4Dr: 화면 고르기, 노트패드, 예약어 등록 ---- */
-.modebar { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 10px 20px; background: var(--bar); }
+.modebar { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 10px 20px; background: var(--bar-grad); }
 .modebar button { background: transparent; color: #e6eefa; border-color: transparent; padding: 6px 14px; font-size: 1.05em; }
 .modebar button:hover { background: rgba(255, 255, 255, 0.15); border-color: transparent; }
 .modebar button.on, .modebar button.on:hover { background: #fff; color: var(--bar); font-weight: 600; }
@@ -95,7 +97,7 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 .dim { color: var(--dim); font-size: 0.9em; }
 .editor-bar, .dict-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .editor-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; padding: 12px 16px; }
-textarea.note { width: 100%; min-height: calc(100vh - 260px); font-family: var(--mono); font-size: 1.05em; line-height: 1.55; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); resize: vertical; }
+textarea.note { width: 100%; min-height: max(150px, calc((100vh - 290px) / 3)); font-family: var(--mono); font-size: 1.05em; line-height: 1.55; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); resize: vertical; }
 textarea.note:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--ring); }
 .cands { display: flex; flex-direction: column; gap: 4px; align-self: start; position: sticky; top: 12px; }
 .cand { text-align: left; font-family: var(--mono); font-size: 0.9em; }
@@ -120,7 +122,13 @@ textarea.note:focus { outline: none; border-color: var(--accent); box-shadow: 0 
 .semi { font-family: var(--mono); font-weight: 700; }
 textarea.snip-body { width: 100%; font-family: var(--mono); font-size: 0.95em; line-height: 1.45; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .note-wrap { position: relative; }
-.ime { position: absolute; top: 8px; left: 12px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; min-width: 2.2em; justify-content: center; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.95em; pointer-events: none; user-select: none; }
+/* 노트패드 세 칸을 위에서 아래로 쌓는다. 칸마다 왼쪽 위에 번호, 오른쪽 위에 복사 단추가 있다. */
+.pads { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.note-wrap textarea.note { display: block; }
+.pad-no { position: absolute; top: 8px; left: 12px; z-index: 1; min-width: 1.9em; padding: 2px 0; border-radius: 6px; text-align: center; font-weight: 700; font-size: 0.95em; background: var(--soft); color: var(--dim); pointer-events: none; user-select: none; }
+.note-wrap.cur .pad-no { background: var(--accent); color: #fff; }
+.pad-copy { position: absolute; top: 6px; right: 22px; z-index: 1; padding: 2px 8px; font-size: 0.88em; }
+.ime { position: absolute; top: 8px; left: 46px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; min-width: 2.2em; justify-content: center; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.95em; pointer-events: none; user-select: none; }
 .ime.ko { background: #1d7a46; color: #fff; }
 .ime.en { background: #1f5fbf; color: #fff; }
 .ime.unknown { background: var(--soft); color: var(--dim); }
@@ -130,8 +138,22 @@ textarea.note { padding-top: 38px; padding-bottom: 5em; } /* 아래 여백: 마�
 .dict-sec td.center, .dict-sec th:nth-child(3) { text-align: center; }
 .autocopy { display: inline-flex; align-items: center; gap: 4px; font-size: 0.92em; cursor: pointer; }
 .autocopy .bad { color: var(--bad); }
+/* 복사 알림("2번 칸 12:44:08 복사됨"): 바탕은 그대로 두고 글자만 형광 초록. 라이트의 흰 바탕에서는 형광색이 안 보여서 조금 짙은 초록을 쓴다. */
+.autocopy .copied { margin-left: 6px; color: #00a626; font-weight: 700; }
+:root[data-theme="dark"] .autocopy .copied { color: #39ff14; }
+/* 노트패드 위 띠의 스니펫 단추 여섯 개. 빈 칸은 점선으로 흐리게 둔다. */
+.quick { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line); }
+.quick-btn { font-family: var(--mono); max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-btn.empty { font-family: inherit; border-style: dashed; background: transparent; color: var(--dim); }
+/* 예약어 등록: 스니펫 줄마다 단추 번호 1~6. 올라가 있는 번호는 강조색으로 채운다. */
+.slots { display: inline-flex; gap: 2px; margin: 0 4px; }
+.slot { min-width: 1.9em; padding: 1px 0; font-size: 0.85em; color: var(--dim); }
+.slot.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.quick-help { margin: 0 0 10px; color: var(--dim); font-size: 0.92em; line-height: 1.7; }
+.quick-now { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 5px; font-family: var(--mono); color: var(--text); }
+.quick-now.empty { border-style: dashed; color: var(--dim); font-family: inherit; }
 
-/* ---- 간단 사용법 ---- */
+/* ---- 사용법 ---- */
 .guide { max-width: 860px; margin: 0 auto; padding: 20px 24px 48px; line-height: 1.6; }
 .guide h1 { font-size: 1.6em; margin: 4px 0 6px; }
 .guide .lead { color: var(--dim); margin: 0 0 18px; }
@@ -146,5 +168,7 @@ textarea.note { padding-top: 38px; padding-bottom: 5em; } /* 아래 여백: 마�
 .guide code { font-family: var(--mono); background: var(--soft); border-radius: 4px; padding: 1px 5px; font-size: 0.95em; }
 .guide kbd { display: inline-block; font-family: var(--mono); font-size: 0.85em; opacity: 1; margin: 0 1px; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--input); }
 .guide .note-line { color: var(--dim); font-size: 0.95em; }
-/* 간단 사용법 맨 앞의 만든 뜻(서두). 다른 항목과 구별되게 왼쪽에 강조색 띠를 둔다. */
+/* 사용법 맨 앞의 만든 뜻(서두). 다른 항목과 구별되게 왼쪽에 강조색 띠를 둔다. */
 .guide section.intro { border-left: 4px solid var(--accent); }
+/* 사용법 맨 아래의 만든 사람. */
+.guide .credit { margin: 18px 4px 0; text-align: right; color: var(--dim); font-size: 0.95em; }

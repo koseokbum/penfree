@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Dict } from "../expand/engine.ts";
 import { planExpansion } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "./defaults.ts";
-import { mergeDefaults } from "./store.ts";
+import { mergeDefaults, parseDict, quickOf, toggleQuick } from "./store.ts";
 
 const NOW = "2026-12-18";
 const type = (word: string, trig = " ", d: Dict = DEFAULT_DICT) => {
@@ -39,6 +39,27 @@ describe("기본 사전", () => {
   it("키가 겹치지 않는다", () => {
     const keys = DEFAULT_DICT.abbrevs.map((a) => a.key.toLowerCase());
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("스니펫 단추", () => {
+  const base: Dict = { version: 1, abbrevs: [], snippets: [{ name: "soap", body: "" }, { name: "nex", body: "" }] };
+  it("정한 적이 없으면 여섯 칸이 모두 비어 있다", () => {
+    expect(quickOf(base)).toEqual(["", "", "", "", "", ""]);
+  });
+  it("칸에 올리고, 같은 칸을 다시 누르면 내린다", () => {
+    const d = toggleQuick(base, 1, "soap");
+    expect(quickOf(d)).toEqual(["", "soap", "", "", "", ""]);
+    expect(quickOf(toggleQuick(d, 1, "soap"))).toEqual(["", "", "", "", "", ""]);
+  });
+  it("다른 칸으로 옮기면 앞의 칸은 비고, 있던 것은 밀려난다", () => {
+    const d = toggleQuick(toggleQuick(base, 0, "soap"), 3, "nex");
+    expect(quickOf(toggleQuick(d, 3, "soap"))).toEqual(["", "", "", "soap", "", ""]);
+  });
+  it("내보낸 JSON에서 다시 읽는다", () => {
+    const d = toggleQuick(base, 2, "nex");
+    expect(quickOf(parseDict(JSON.parse(JSON.stringify(d))))).toEqual(["", "", "nex", "", "", ""]);
+    expect(parseDict(JSON.parse(JSON.stringify(base))).quick).toBeUndefined();
   });
 });
 

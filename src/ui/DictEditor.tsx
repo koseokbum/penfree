@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type { Dict } from "../expand/engine.ts";
 import { dictProblems } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "../dict/defaults.ts";
-import { exportDict, mergeDefaults, parseDict } from "../dict/store.ts";
+import { exportDict, mergeDefaults, parseDict, quickOf, toggleQuick } from "../dict/store.ts";
 
 /** 사전(약어·스니펫) 편집. 고치는 즉시 저장된다(App이 localStorage에 쓴다). */
 export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict) => void }) {
@@ -16,8 +16,14 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
       if (!next.delete(i)) next.add(i);
       return next;
     });
+  // 노트패드 위 띠의 스니펫 단추 여섯 칸. 칸마다 스니펫 이름("": 빈 칸).
+  const quick = quickOf(dict);
   const removeSnip = (i: number) => {
-    onChange({ ...dict, snippets: dict.snippets.filter((_, j) => j !== i) });
+    const snippets = dict.snippets.filter((_, j) => j !== i);
+    // 지운 스니펫이 단추에 올라 있었으면 그 칸을 비운다(같은 이름이 또 있으면 그대로 둔다).
+    const gone = dict.snippets[i]?.name;
+    const keep = !gone || !dict.quick || snippets.some((s) => s.name === gone);
+    onChange({ ...dict, snippets, ...(keep ? {} : { quick: quick.map((q) => (q === gone ? "" : q)) }) });
     // 지운 것 뒤의 번호를 하나씩 당긴다.
     setOpenSnips((prev) => new Set([...prev].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))));
   };
@@ -39,8 +45,14 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
 
   const setAbbrev = (i: number, k: "key" | "text", v: string) =>
     onChange({ ...dict, abbrevs: dict.abbrevs.map((a, j) => (j === i ? { ...a, [k]: k === "key" ? v.trim() : v } : a)) });
-  const setSnippet = (i: number, k: "name" | "body", v: string) =>
-    onChange({ ...dict, snippets: dict.snippets.map((s, j) => (j === i ? { ...s, [k]: k === "name" ? v.trim().replace(/^;/, "") : v } : s)) });
+  const setSnippet = (i: number, k: "name" | "body", v: string) => {
+    const val = k === "name" ? v.trim().replace(/^;/, "") : v;
+    const snippets = dict.snippets.map((s, j) => (j === i ? { ...s, [k]: val } : s));
+    // 이름을 바꾸면 단추에 올린 이름도 따라 바꾼다(같은 옛 이름이 또 남아 있으면 그대로 둔다).
+    const old = dict.snippets[i]?.name;
+    const follow = k === "name" && !!old && !!dict.quick && quick.includes(old) && !snippets.some((s) => s.name === old);
+    onChange({ ...dict, snippets, ...(follow ? { quick: quick.map((q) => (q === old ? val : q)) } : {}) });
+  };
 
   const importFile = async (f: File) => {
     try {
@@ -153,8 +165,19 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
         <summary>
           <h2>스니펫 <small>{dict.snippets.length}개 · ;이름 다음 Tab · {"<<힌트>>"}는 채울 칸 · {"<<=값>>"}은 Tab으로 확정하는 기본값 칸 · {"{today}"}는 오늘 날짜</small></h2>
         </summary>
+        <p className="quick-help">
+          <b>노트패드 단추</b> 자주 쓰는 스니펫 줄의 <b>1~6</b>를 누르면 노트패드 위 띠의 그 번호 단추에 올라간다. 다시 누르면 내려간다.
+          {" 지금: "}
+          {quick.map((q, n) => (
+            <span key={n} className={q ? "quick-now" : "quick-now empty"}>
+              {n + 1} {q ? `;${q}` : "비어 있음"}
+            </span>
+          ))}
+        </p>
         {dict.snippets.map((s, i) => {
           const open = openSnips.has(i);
+          // 같은 이름이 둘이면 위의 것이 쓰이므로, 단추 표시도 위의 것에만 켠다.
+          const first = dict.snippets.findIndex((x) => x.name === s.name) === i;
           return (
             <div className="snip" key={i}>
               <div className="snip-head">
@@ -168,6 +191,30 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
                     {s.body.split("\n")[0] || "(빈 본문)"}
                   </span>
                 )}
+                <span className="slots" role="group" aria-label="노트패드 단추">
+                  {quick.map((q, n) => {
+                    const on = !!s.name && first && q === s.name;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        className={on ? "slot on" : "slot"}
+                        aria-pressed={on}
+                        disabled={!s.name || !first}
+                        title={
+                          !s.name
+                            ? "이름을 먼저 적는다"
+                            : on
+                              ? `노트패드 단추 ${n + 1}번에서 내린다`
+                              : `노트패드 단추 ${n + 1}번에 올린다${q ? ` (지금은 ;${q})` : ""}`
+                        }
+                        onClick={() => onChange(toggleQuick(dict, n, s.name))}
+                      >
+                        {n + 1}
+                      </button>
+                    );
+                  })}
+                </span>
                 <button type="button" className="mini" onClick={() => removeSnip(i)}>
                   삭제
                 </button>

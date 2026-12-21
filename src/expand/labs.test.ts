@@ -66,6 +66,48 @@ const CHEM = [
   " K                              4.2                     mEq/L",
 ].join("\r\n");
 
+// EMR에서 복사한 일반화학 결과지(숫자는 예시).
+const BLOOD = `Total Protein                  7.0                     g/dl
+ Albumin                        4.2                     g/dl
+ Glucose                        92                      mg/dl
+ Total Bilirubin                0.54                    mg/dl
+ AST(GOT)                       22                      IU/L
+ ALT(GPT)                       9                       IU/L
+ LDH                            192                     U/L
+ CPK                            62                      U/L
+ Amylase                        95.0             ▲      U/L
+ Urea Nitrogen                  9.2                     mg/dl
+ Creatinine                     0.71                    mg/dl
+  ‥IDMS-traceable MDRD-eGFR     79.2068
+     ..IDMS-traceable MDRD-eGFR  79.2068                 ml/min/1.73㎡
+  ‥eGFR(CKD-EPI)                80.6965
+ Na                             137.8                   mEq/L
+ K                              4.4                     mEq/L
+ Cl                             102.4                   mEq/L`;
+
+describe("일반화학 결과지 요약", () => {
+  const LINE = "Blood chemistry: TP/Alb 7.0/4.2, Glu 92, T.bil 0.54, AST/ALT 22/9, LDH 192, CPK 62, Amylase 95.0↑, BUN/Cr 9.2/0.71 (eGFR 81), Na/K/Cl 137.8/4.4/102.4";
+  it("일반화학 항목이 있으면 신기능·전해질까지 Blood chemistry 한 줄로 줄인다", () => {
+    expect(summarizeLabs(BLOOD)).toBe(LINE);
+  });
+  it("칸이 탭으로 나뉘어도, Windows 줄바꿈이어도 읽는다", () => {
+    const tabbed = BLOOD.split("\n").map((l) => l.trim().replace(/\s{2,}/g, "\t")).join("\r\n");
+    expect(summarizeLabs(tabbed + "\r\n")).toBe(LINE + "\n");
+  });
+  it("있는 항목만 쓴다. 짝의 한쪽만 있어도 쓴다", () => {
+    const some = BLOOD.split("\n").filter((l) => /AST|Albumin|Urea|^ K /.test(l)).join("\n");
+    expect(summarizeLabs(some)).toBe("Blood chemistry: Alb 4.2, AST 22, BUN 9.2, K 4.4");
+  });
+  it("CBC와 함께 붙여 넣으면 두 줄", () => {
+    expect(summarizeLabs(CBC + "\n" + BLOOD)).toBe("CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)\n" + LINE);
+  });
+  it("항목이 하나뿐이거나 결과지가 아니면 null", () => {
+    expect(summarizeLabs(" Glucose                        92                      mg/dl")).toBeNull();
+    expect(summarizeLabs("AST 22, ALT 9로 정상")).toBeNull();
+    expect(summarizeLabs("CK-MB                          1.2                     ng/ml\n Glucose                        92                      mg/dl")).toBeNull();
+  });
+});
+
 describe("전해질·신기능 결과지 요약", () => {
   it("BUN/Cr과 CKD-EPI eGFR, Na/K를 한 줄로 줄인다", () => {
     expect(summarizeLabs(CHEM)).toBe("Electrolytes: BUN/Cr 15.2/0.38↓ (eGFR 99), Na/K 150.0/4.2");

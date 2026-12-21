@@ -19,6 +19,7 @@ import { today } from "../expand/dates.ts";
 import { detectLayout } from "../expand/ime.ts";
 import { summarizeLabs } from "../expand/labs.ts";
 import type { Layout } from "../expand/ime.ts";
+import { quickOf } from "../dict/store.ts";
 import { copyText } from "./copy.ts";
 import { keepCaretVisible } from "./caret.ts";
 
@@ -33,6 +34,8 @@ const CLOSERS = new Set(Object.values(PAIRS));
 /** 여는 것과 닫는 것이 같은 따옴표. */
 const QUOTES = new Set(["'", '"']);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
+/** 노트패드 칸 수. EMR 경과기록의 세 칸에 맞춘다. */
+const PADS = 3;
 
 /**
  * pos 자리에 친 따옴표에 짝을 넣을지. 글자 바로 뒤(patient's, don't, 5")나 글자 바로 앞이면 짝을 넣지 않는다.
@@ -52,10 +55,22 @@ function isEmptyPair(a: string | undefined, b: string | undefined): boolean {
 
 /**
  * 노트패드. 메모장처럼 쓰고, 단어 경계에서 날짜·약어를, Tab에서 스니펫을 푼다.
+ * 칸이 세 개다(EMR 경과기록의 세 칸). 칸마다 따로 복사한다. 확장·후보·스니펫 단추는 지금 쓰는 칸에서 움직인다.
  * 본문은 이 화면의 state에만 있다. 저장하지 않는다.
  */
-export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
-  const [text, setText] = useState("");
+export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boolean; onOpenDict: () => void }) {
+  const [texts, setTexts] = useState<string[]>(() => Array(PADS).fill(""));
+  // 지금 쓰는 칸(마지막으로 커서를 둔 칸). 아래 ref는 늘 이 칸의 입력 창을 가리킨다.
+  const [cur, setCur] = useState(0);
+  const pads = useRef<(HTMLTextAreaElement | null)[]>([]);
+  // 방금 고친 칸과 그 본문. 자동 복사는 이것만 본다(칸을 옮겨 다니기만 해서는 복사하지 않는다).
+  const [typed, setTyped] = useState<{ pad: number; text: string } | null>(null);
+  const setPadText = (i: number, v: string) => {
+    setTexts((prev) => prev.map((x, j) => (j === i ? v : x)));
+    setTyped({ pad: i, text: v });
+  };
+  const text = texts[cur] ?? "";
+  const setText = (v: string) => setPadText(cur, v);
   const [caret, setCaret] = useState(0);
   // 자판 표시: 키 입력으로 짐작한 한/영 상태와 Caps Lock.
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -80,33 +95,57 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (text.trim()) e.preventDefault();
+      if (texts.some((t) => t.trim())) e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [text]);
+  }, [texts]);
 
-  // 자동 복사: 입력을 멈추고 잠시 뒤 본문 전체를 클립보드에 넣는다. 켜고 끈 것만 기억한다(본문은 저장하지 않는다).
+  // 자동 복사: 입력을 멈추고 잠시 뒤 방금 고친 칸의 본문을 클립보드에 넣는다. 켜고 끈 것만 기억한다(본문은 저장하지 않는다).
   const [autoCopy, setAutoCopy] = useState(() => localStorage.getItem(AUTO_COPY_KEY) !== "off");
   const [copiedAt, setCopiedAt] = useState<string | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
   useEffect(() => localStorage.setItem(AUTO_COPY_KEY, autoCopy ? "on" : "off"), [autoCopy]);
   useEffect(() => {
     // 빈 본문은 복사하지 않는다. 지운 뒤에도 마지막 본문이 클립보드에 남아 되살릴 수 있다.
-    if (!autoCopy || !text.trim()) return;
+    if (!autoCopy || !typed || !typed.text.trim()) return;
     const id = window.setTimeout(() => {
       // 브라우저는 창이 앞에 있을 때만 클립보드에 쓰게 한다.
       if (!document.hasFocus()) return;
-      navigator.clipboard.writeText(text).then(
+      navigator.clipboard.writeText(typed.text).then(
         () => {
-          setCopiedAt(new Date().toTimeString().slice(0, 8));
+          setCopiedAt(`${typed.pad + 1}번 칸 ${new Date().toTimeString().slice(0, 8)}`);
           setCopyFailed(false);
         },
         () => setCopyFailed(true),
       );
     }, AUTO_COPY_DELAY);
     return () => window.clearTimeout(id);
-  }, [text, autoCopy]);
+  }, [typed, autoCopy]);
+
+  /** i번 칸(0부터)의 본문을 클립보드에 넣는다. 빈 칸이면 클립보드도 비운다(앞 칸의 글이 잘못 붙지 않게). */
+  const copyPad = async (i: number) => {
+    const v = pads.current[i]?.value ?? "";
+    await copyText(v);
+    setCopiedAt(`${i + 1}번 칸${v.trim() ? "" : "(빈 칸)"} ${new Date().toTimeString().slice(0, 8)}`);
+    setCopyFailed(false);
+  };
+  // Ctrl+Alt+1~3(macOS는 Cmd+Option+1~3): 그 번호 칸 복사. 커서가 어디에 있어도 받게 창 전체에서 듣는다.
+  // Ctrl+1~3도 받지만, Chrome·Edge의 보통 탭에서는 브라우저가 탭 바꾸기로 먼저 가져가서 여기까지 오지 않는다.
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const m = /^Digit([1-9])$/.exec(e.code);
+      if (!m || !(e.ctrlKey || e.metaKey) || e.shiftKey) return;
+      const n = Number(m[1]) - 1;
+      if (n >= PADS) return;
+      e.preventDefault();
+      void copyPad(n);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
 
 
   const { token, start } = tokenBefore(text, caret);
@@ -149,9 +188,22 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
     return true;
   };
 
-  const copy = async () => {
-    await copyText(text);
+  /** 스니펫 단추: 커서 자리(선택한 글이 있으면 그 자리)에 스니펫을 넣고 첫 칸을 선택한다. 바로 Backspace면 되돌린다. */
+  const insertSnippet = (name: string) => {
+    const ta = ref.current;
+    const sn = dict.snippets.find((x) => x.name === name);
+    if (!ta || !sn) return;
+    const s = ta.selectionStart;
+    const en = ta.selectionEnd;
+    const body = fillSnippet(sn.body, today());
+    const f = nextField(body, 0);
+    const sel: [number, number] = f ? [s + f[0], s + f[1]] : [s + body.length, s + body.length];
+    const ed: Edit = { from: s, to: en, insert: body, select: sel, original: ta.value.slice(s, en) };
+    apply(ed);
+    last.current = ed;
   };
+
+  const copy = () => copyPad(cur);
 
   /**
    * 확장을 마친 뒤. 바로 Backspace로 되돌릴 수 있게 기억하고, 날짜·기간이면 Windows 보조 스크립트
@@ -234,6 +286,20 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
     done(ed);
   };
 
+  /** 새로 쓰기(버튼, Alt+N): 묻지 않고 세 칸을 모두 지운다. execCommand로 지워서 칸마다 Ctrl+Z로 되살릴 수 있다. */
+  const clearAll = () => {
+    // 뒤 칸부터 지워서 커서가 1번 칸에 남게 한다.
+    for (let i = PADS - 1; i >= 0; i--) {
+      const ta = pads.current[i];
+      if (!ta) continue;
+      ta.focus();
+      ta.select();
+      if (ta.value && !document.execCommand("delete")) setPadText(i, "");
+    }
+    setCaret(0);
+    last.current = null;
+  };
+
   const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     const ne = e.nativeEvent;
     setLayout((prev) =>
@@ -270,6 +336,12 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
       if (del) apply(del);
       return;
     }
+    // Alt+N: 새로 쓰기. Ctrl+N은 브라우저가 새 창으로 먼저 가져가서 못 쓴다. 한글 상태여도 같은 자리 키(code)로 본다.
+    if (e.altKey && !mod && !e.shiftKey && e.code === "KeyN") {
+      e.preventDefault();
+      clearAll();
+      return;
+    }
     // Alt+↑/↓: 줄 옮기기 (VS Code와 같은 키).
     if (e.altKey && !mod && !e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
@@ -277,7 +349,7 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
       if (mv) apply(mv);
       return;
     }
-    if (e.altKey && /^Digit[1-9]$/.test(e.code)) {
+    if (e.altKey && !mod && /^Digit[1-9]$/.test(e.code)) {
       if (pick(Number(e.code.slice(5)) - 1)) e.preventDefault();
       return;
     }
@@ -375,29 +447,60 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
         <button
           type="button"
           className="danger"
-          onClick={() => {
-            // 묻지 않고 바로 지운다. execCommand로 지워서 Ctrl+Z로 되살릴 수 있다.
-            const ta = ref.current;
-            if (!ta) return;
-            ta.focus();
-            ta.select();
-            if (!document.execCommand("delete")) setText("");
-            setCaret(0);
-            last.current = null;
-          }}
+          onClick={clearAll}
         >
-          새로 쓰기
+          새로 쓰기 <kbd>Alt+N</kbd>
         </button>
-        <label className="autocopy" title="입력을 멈추고 1초 뒤 본문 전체를 클립보드에 복사한다. 실수로 창을 닫아도 붙여 넣어 되살릴 수 있다.">
+        <label className="autocopy" title="입력을 멈추고 1초 뒤 방금 쓴 칸의 본문을 클립보드에 복사한다. 실수로 창을 닫아도 붙여 넣어 되살릴 수 있다.">
           <input type="checkbox" checked={autoCopy} onChange={(e) => setAutoCopy(e.target.checked)} /> 자동 복사
-          {autoCopy && (copyFailed ? <span className="bad"> 실패(창을 눌러 다시 시도)</span> : copiedAt && <span className="dim"> {copiedAt} 복사됨</span>)}
+          {autoCopy && copyFailed ? <span className="bad"> 실패(창을 눌러 다시 시도)</span> : copiedAt && <span className="copied">{copiedAt} 복사됨</span>}
         </label>
         <button type="button" onClick={() => void copy()}>
-          전체 복사 <kbd>Ctrl+Enter</kbd>
+          지금 칸 복사 <kbd>Ctrl+Enter</kbd>
         </button>
+        <span className="quick" role="group" aria-label="스니펫 단추">
+          {quickOf(dict).map((name, n) => {
+            const has = !!name && dict.snippets.some((x) => x.name === name);
+            return has ? (
+              <button
+                key={n}
+                type="button"
+                className="quick-btn"
+                title={`스니펫 ;${name}을 커서 자리에 넣는다. 예약어 등록의 스니펫에서 바꾼다.`}
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => insertSnippet(name)}
+              >
+                ;{name}
+              </button>
+            ) : (
+              <button
+                key={n}
+                type="button"
+                className="quick-btn empty"
+                title={`빈 스니펫 단추 ${n + 1}. 누르면 예약어 등록으로 간다. 스니펫 줄의 ${n + 1}을 누르면 여기에 올라온다.`}
+                onClick={onOpenDict}
+              >
+                + 스니펫 {n + 1}
+              </button>
+            );
+          })}
+        </span>
       </div>
       <div className="editor-body">
-        <div className="note-wrap">
+        <div className="pads">
+        {texts.map((padText, i) => (
+        <div className={i === cur ? "note-wrap cur" : "note-wrap"} key={i}>
+        <span className="pad-no" title={`${i + 1}번 칸`}>{i + 1}</span>
+        <button
+          type="button"
+          className="pad-copy"
+          title={`${i + 1}번 칸의 글을 클립보드에 복사한다. EMR의 그 칸에서 Ctrl+V로 붙인다.`}
+          onMouseDown={(ev) => ev.preventDefault()}
+          onClick={() => void copyPad(i)}
+        >
+          복사 <kbd>Ctrl+Alt+{i + 1}</kbd>
+        </button>
+        {i === cur && (
         <span
           className={`ime ${layout ?? "unknown"}`}
           title="한/영 상태는 글자 키를 칠 때 짐작한다. 영문은 Caps Lock이 켜져 있으면 A, 꺼져 있으면 a. 앱을 연 뒤 글자를 한 번 치기 전에는 ?로 보인다."
@@ -405,13 +508,24 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
           {layout === "ko" ? "한" : layout === "en" ? (caps ? "A" : "a") : "?"}
           {caps && layout === null && <span className="caps">Caps</span>}
         </span>
+        )}
         <textarea
-          ref={ref}
+          ref={(el) => {
+            pads.current[i] = el;
+            if (i === 0 && el && !ref.current) ref.current = el;
+          }}
           className="note"
-          value={text}
+          aria-label={`노트패드 ${i + 1}번 칸`}
+          value={padText}
+          onFocus={(e) => {
+            if (ref.current !== e.currentTarget) last.current = null;
+            ref.current = e.currentTarget;
+            setCur(i);
+            setCaret(e.currentTarget.selectionEnd);
+          }}
           spellCheck={false}
           onChange={(e) => {
-            setText(e.target.value);
+            setPadText(i, e.target.value);
             setCaret(e.target.selectionEnd);
             // 영문 상태의 트리거는 onKeyDown에서 막고 풀므로 여기까지 오지 않는다.
             // 한글 조합을 끝내며 들어간 스페이스·Enter·구두점은 여기서 푼다.
@@ -429,7 +543,7 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
             if (!ie.isComposing && trig && TRIGGERS.has(trig)) window.setTimeout(() => expandAfterInput(trig), 0);
           }}
           onPaste={(e) => {
-            // EMR에서 복사한 CBC·전해질 결과지는 한 줄 요약으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
+            // EMR에서 복사한 CBC·전해질·일반화학 결과지는 한 줄 요약으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
             const pasted = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
             const summary = summarizeLabs(pasted);
             if (!summary) return;
@@ -441,7 +555,7 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
             apply(ed);
             last.current = ed;
           }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionEnd)}
+          onSelect={(e) => ref.current === e.currentTarget && setCaret(e.currentTarget.selectionEnd)}
           onMouseDown={() => {
             last.current = null;
             byMouse.current = true;
@@ -454,6 +568,8 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
           onCompositionStart={() => setLayout("ko")}
           onCompositionEnd={() => window.setTimeout(flushTab, 0)}
         />
+        </div>
+        ))}
         </div>
         <aside className="cands">
           <strong>후보</strong>
@@ -475,7 +591,7 @@ export function Editor({ dict, active }: { dict: Dict; active: boolean }) {
         </aside>
       </div>
       <footer className="bottom">
-        <div className="who">노트패드 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막 본문이 클립보드에 남는다)</div>
+        <div className="who">노트패드 세 칸 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막에 쓴 칸의 본문이 클립보드에 남는다)</div>
         <div className="tip">
           <svg className="tip-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />

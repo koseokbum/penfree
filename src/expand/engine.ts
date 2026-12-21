@@ -35,6 +35,8 @@ export interface Dict {
   version: 1;
   abbrevs: Abbrev[];
   snippets: Snippet[];
+  /** 노트패드 위 띠의 스니펫 단추. 칸마다 스니펫 이름, 빈 칸은 "". 정한 적이 없으면 없다. */
+  quick?: string[];
 }
 
 /** 확장 한 번. text의 [from, to)를 insert로 바꾸고 select 범위를 선택한다. */

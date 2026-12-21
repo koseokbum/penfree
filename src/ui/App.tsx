@@ -8,18 +8,18 @@ import type { ThemePref } from "./theme.ts";
 import { applyTheme, loadThemePref, saveThemePref } from "./theme.ts";
 
 const THEMES: [ThemePref, string][] = [
-  ["light", "라이트"],
   ["dark", "다크"],
+  ["light", "라이트"],
 ];
 
 type Mode = "free" | "dict" | "help";
 const MODES: [Mode, string][] = [
   ["free", "노트패드"],
   ["dict", "예약어 등록"],
-  ["help", "간단 사용법"],
+  ["help", "사용법"],
 ];
 
-/** EzWriting4Dr: 노트패드, 예약어 등록, 간단 사용법. 화면은 늘 붙어 있고 보이는 것만 바뀐다(입력이 남는다). */
+/** EzWriting4Dr: 노트패드, 예약어 등록, 사용법. 화면은 늘 붙어 있고 보이는 것만 바뀐다(입력이 남는다). */
 export function App() {
   const [mode, setMode] = useState<Mode>("free");
   const [dict, setDict] = useState<Dict>(loadDict);
@@ -37,7 +37,7 @@ export function App() {
         <button type="button" className="logo" title="노트패드로" onClick={() => setMode("free")}>
           EzWriting4Dr
         </button>
-        {MODES.map(([m, label]) => (
+        {MODES.filter(([m]) => m !== "help").map(([m, label]) => (
           <button key={m} type="button" className={m === mode ? "on" : ""} onClick={() => setMode(m)}>
             {label}
           </button>
@@ -49,9 +49,13 @@ export function App() {
             </button>
           ))}
         </span>
+        {/* 사용법은 자주 누르지 않으므로 맨 오른쪽(밝기 고르기 다음)에 둔다. */}
+        <button type="button" className={mode === "help" ? "on" : ""} onClick={() => setMode("help")}>
+          사용법
+        </button>
       </nav>
       <div hidden={mode !== "free"}>
-        <Editor dict={dict} active={mode === "free"} />
+        <Editor dict={dict} active={mode === "free"} onOpenDict={() => setMode("dict")} />
       </div>
       <div hidden={mode !== "dict"}>
         <DictEditor dict={dict} onChange={setDict} />
