@@ -96,13 +96,13 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 .modebar .theme button { font-size: 0.88em; padding: 3px 10px; }
 .dim { color: var(--dim); font-size: 0.9em; }
 .editor-bar, .dict-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-.editor-body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; padding: 12px 16px; }
-textarea.note { width: 100%; min-height: max(150px, calc((100vh - 290px) / 3)); font-family: var(--mono); font-size: 1.05em; line-height: 1.55; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); resize: vertical; }
+.editor-body { position: relative; padding: 12px 16px; }
+textarea.note { width: 100%; min-height: max(150px, calc((100vh - 290px) / 3)); font-family: var(--mono); font-size: 1.05em; line-height: 1.55; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); resize: none; }
 textarea.note:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--ring); }
-.cands { display: flex; flex-direction: column; gap: 4px; align-self: start; position: sticky; top: 12px; }
+/* 후보 목록: 있을 때만 노트패드 오른쪽 위(복사 단추 아래)에 떠서 보인다. */
+.cands { position: absolute; top: 52px; right: 40px; z-index: 2; display: flex; flex-direction: column; gap: 4px; max-width: 320px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
 .cand { text-align: left; font-family: var(--mono); font-size: 0.9em; }
 .cand kbd { margin: 0 6px 0 0; }
-@media (max-width: 1000px) { .editor-body { grid-template-columns: 1fr; } }
 .dict { max-width: 980px; margin: 0 auto 40px; }
 .dict-sec { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 12px 16px; }
 .dict-sec h2 { font-size: 1.1em; margin: 2px 0 8px; display: inline; }
@@ -123,7 +123,11 @@ textarea.note:focus { outline: none; border-color: var(--accent); box-shadow: 0 
 textarea.snip-body { width: 100%; font-family: var(--mono); font-size: 0.95em; line-height: 1.45; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .note-wrap { position: relative; }
 /* 노트패드 세 칸을 위에서 아래로 쌓는다. 칸마다 왼쪽 위에 번호, 오른쪽 위에 복사 단추가 있다. */
-.pads { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.pads { display: flex; flex-direction: column; min-width: 0; }
+/* 칸 아래의 손잡이. 위아래로 끌어 칸 높이를 바꾼다(Editor.tsx). 가운데 짧은 막대가 손잡이 표시다. */
+.pad-handle { flex: none; height: 14px; display: flex; align-items: center; justify-content: center; cursor: row-resize; touch-action: none; user-select: none; }
+.pad-handle::before { content: ""; width: 56px; height: 4px; border-radius: 2px; background: var(--line); }
+.pad-handle:hover::before, .pad-handle:active::before { background: var(--accent); width: 96px; }
 .note-wrap textarea.note { display: block; }
 .pad-no { position: absolute; top: 8px; left: 12px; z-index: 1; min-width: 1.9em; padding: 2px 0; border-radius: 6px; text-align: center; font-weight: 700; font-size: 0.95em; background: var(--soft); color: var(--dim); pointer-events: none; user-select: none; }
 .note-wrap.cur .pad-no { background: var(--accent); color: #fff; }

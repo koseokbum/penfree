@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Dict, Edit } from "../expand/engine.ts";
 import {
   TRIGGERS,
@@ -36,6 +36,9 @@ const QUOTES = new Set(["'", '"']);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 /** 노트패드 칸 수. EMR 경과기록의 세 칸에 맞춘다. */
 const PADS = 3;
+/** 칸 높이를 끌어서 바꿀 때의 가장 작은 높이(px)와, 바꾼 높이를 기억하는 저장 키. */
+const PAD_MIN = 80;
+const PAD_HEIGHTS_KEY = "penfree.padheights";
 
 /**
  * pos 자리에 친 따옴표에 짝을 넣을지. 글자 바로 뒤(patient's, don't, 5")나 글자 바로 앞이면 짝을 넣지 않는다.
@@ -68,6 +71,44 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
   const setPadText = (i: number, v: string) => {
     setTexts((prev) => prev.map((x, j) => (j === i ? v : x)));
     setTyped({ pad: i, text: v });
+  };
+  // 칸 높이(px). null이면 화면 높이에 맞춘 기본 높이(styles.css). 칸 사이 손잡이를 끌면 바뀌고, 이 브라우저에 기억한다.
+  const [heights, setHeights] = useState<(number | null)[]>(() => {
+    try {
+      const v: unknown = JSON.parse(localStorage.getItem(PAD_HEIGHTS_KEY) ?? "null");
+      if (Array.isArray(v) && v.length === PADS && v.every((x) => typeof x === "number" && x >= PAD_MIN)) return v as number[];
+    } catch {
+      // 읽을 수 없으면 기본 높이로 시작한다.
+    }
+    return Array(PADS).fill(null);
+  });
+  useEffect(() => {
+    if (heights.every((h) => h === null)) localStorage.removeItem(PAD_HEIGHTS_KEY);
+    else localStorage.setItem(PAD_HEIGHTS_KEY, JSON.stringify(heights));
+  }, [heights]);
+  // 끌기 시작한 손잡이 번호, 그때의 마우스 높이와 세 칸의 높이.
+  const drag = useRef<{ i: number; y: number; start: number[] } | null>(null);
+  const onHandleDown = (i: number, e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault(); // 쓰던 칸의 커서를 빼앗지 않는다
+    const start = pads.current.slice(0, PADS).map((t) => t?.offsetHeight ?? PAD_MIN);
+    drag.current = { i, y: e.clientY, start };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setHeights(start);
+  };
+  /** 칸 사이 손잡이는 위 칸을 키운 만큼 아래 칸을 줄인다(전체 높이는 그대로). 맨 아래 손잡이는 3번 칸만 바꾼다. */
+  const onHandleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const next = [...d.start];
+    const dy = e.clientY - d.y;
+    if (d.i < PADS - 1) {
+      const move = Math.max(PAD_MIN - d.start[d.i], Math.min(d.start[d.i + 1] - PAD_MIN, dy));
+      next[d.i] += move;
+      next[d.i + 1] -= move;
+    } else {
+      next[d.i] = Math.max(PAD_MIN, d.start[d.i] + dy);
+    }
+    setHeights(next);
   };
   const text = texts[cur] ?? "";
   const setText = (v: string) => setPadText(cur, v);
@@ -489,7 +530,8 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
       <div className="editor-body">
         <div className="pads">
         {texts.map((padText, i) => (
-        <div className={i === cur ? "note-wrap cur" : "note-wrap"} key={i}>
+        <Fragment key={i}>
+        <div className={i === cur ? "note-wrap cur" : "note-wrap"}>
         <span className="pad-no" title={`${i + 1}번 칸`}>{i + 1}</span>
         <button
           type="button"
@@ -515,6 +557,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
             if (i === 0 && el && !ref.current) ref.current = el;
           }}
           className="note"
+          style={heights[i] === null ? undefined : { height: heights[i]!, minHeight: PAD_MIN }}
           aria-label={`노트패드 ${i + 1}번 칸`}
           value={padText}
           onFocus={(e) => {
@@ -569,14 +612,28 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
           onCompositionEnd={() => window.setTimeout(flushTab, 0)}
         />
         </div>
+        <div
+          className="pad-handle"
+          role="separator"
+          aria-orientation="horizontal"
+          title={
+            i < PADS - 1
+              ? `위아래로 끌어 ${i + 1}번 칸과 ${i + 2}번 칸의 높이를 바꾼다. 두 번 누르면 세 칸 모두 처음 높이로 돌아간다.`
+              : `위아래로 끌어 ${i + 1}번 칸의 높이를 바꾼다. 두 번 누르면 세 칸 모두 처음 높이로 돌아간다.`
+          }
+          onPointerDown={(e) => onHandleDown(i, e)}
+          onPointerMove={onHandleMove}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+          onDoubleClick={() => setHeights(Array(PADS).fill(null))}
+        />
+        </Fragment>
         ))}
         </div>
-        <aside className="cands">
-          <strong>후보</strong>
-          {cands.length === 0 ? (
-            <div className="dim">약어 앞 두 글자나 ;를 치면 사전의 후보가 뜬다.</div>
-          ) : (
-            cands.map((c, i) => (
+        {/* 후보: 약어 앞 두 글자나 ;를 쳤을 때만 노트패드 오른쪽 위에 떠서 보인다. 따로 자리를 차지하지 않는다. */}
+        {cands.length > 0 && (
+          <aside className="cands" aria-label="후보">
+            {cands.map((c, i) => (
               <button
                 key={c.label}
                 type="button"
@@ -586,9 +643,9 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
               >
                 <kbd>Alt+{i + 1}</kbd> {c.label}
               </button>
-            ))
-          )}
-        </aside>
+            ))}
+          </aside>
+        )}
       </div>
       <footer className="bottom">
         <div className="who">노트패드 세 칸 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막에 쓴 칸의 본문이 클립보드에 남는다)</div>
