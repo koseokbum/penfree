@@ -16,7 +16,7 @@
 //   ㅅ -> t, ㅇㅇ -> dd, ㅛㅛ -> yy, ㅡㅡ -> mm, ㅡ5 -> m5, ㅣㄷㅍ -> LEV, ;ㄴㅐ메 -> ;soap
 //   한글 상태에서는 대문자를 칠 수 없으므로 이때는 "대소문자 구분"을 켠 약어도 대소문자를 가리지 않는다.
 // Tab을 칠 때는 위에 더해
-//   ;이름             -> 사전의 스니펫 본문. 본문의 «힌트»는 채울 칸이고 {today}는 오늘 날짜다.
+//   ;이름             -> 사전의 간단 템플릿 본문. 본문의 «힌트»는 채울 칸이고 {today}는 오늘 날짜다.
 //                        «=값»은 기본값이 든 칸이다. 선택된 채 Tab을 치면 값을 확정하고 다음 칸으로 간다.
 import { digitsToDate } from "./dates.ts";
 import { hangulToLatin } from "../ui/hangul.ts";
@@ -35,7 +35,7 @@ export interface Dict {
   version: 1;
   abbrevs: Abbrev[];
   snippets: Snippet[];
-  /** 노트패드 위 띠의 스니펫 단추. 칸마다 스니펫 이름, 빈 칸은 "". 정한 적이 없으면 없다. */
+  /** 노트패드 위 띠의 간단 템플릿 단추. 칸마다 간단 템플릿 이름, 빈 칸은 "". 정한 적이 없으면 없다. */
   quick?: string[];
 }
 
@@ -135,7 +135,7 @@ function expandLatin(latin: string, dict: Dict, now: string): string | null {
 }
 
 /**
- * 스니펫 본문의 {today}를 오늘 날짜로 바꾸고, 치기 쉬운 <<힌트>>·<<=값>>을 칸 «힌트»·«=값»으로 바꾼다.
+ * 간단 템플릿 본문의 {today}를 오늘 날짜로 바꾸고, 치기 쉬운 <<힌트>>·<<=값>>을 칸 «힌트»·«=값»으로 바꾼다.
  */
 export function fillSnippet(body: string, now: string): string {
   return body.replaceAll("{today}", now).replace(/<<([^<>«»\n]*)>>/g, "«$1»");
@@ -244,7 +244,7 @@ export function countFields(text: string): number {
 }
 
 /**
- * 커서 앞 토큰을 trigger(친 글자)로 확장한다. trigger가 Tab("\t")이면 스니펫도 본다.
+ * 커서 앞 토큰을 trigger(친 글자)로 확장한다. trigger가 Tab("\t")이면 간단 템플릿도 본다.
  * Tab은 글자를 넣지 않고, 다른 트리거는 확장한 말 뒤에 그 글자를 붙인다.
  */
 export function planExpansion(text: string, caret: number, trigger: string, dict: Dict, now: string): Edit | null {
@@ -288,7 +288,7 @@ function isDateOrPeriod(w: string): boolean {
   return w === "t" || /^d{1,3}$/.test(w) || periodToken(w) !== null || /^(\d{4}|\d{6}|\d{8})$/.test(w) || timeToken(w) !== null;
 }
 
-/** 사전에서 앞부분이 맞는 후보(약어 키, ;스니펫 이름). 약어는 "대소문자 구분"을 켠 것만 대소문자를 가린다. 2글자부터. */
+/** 사전에서 앞부분이 맞는 후보(약어 키, ;간단 템플릿 이름). 약어는 "대소문자 구분"을 켠 것만 대소문자를 가린다. 2글자부터. */
 export function candidates(token: string, dict: Dict, max = 9): { label: string; insert: string; snippet: boolean }[] {
   if (token.startsWith(";")) {
     const p = token.slice(1);
@@ -323,14 +323,14 @@ export function dictProblems(d: Dict): string[] {
   const out: string[] = [];
   const dup = (xs: string[]) => [...new Set(xs.filter((x, i) => x && xs.indexOf(x) !== i))];
   for (const k of dup(d.abbrevs.map((a) => a.key))) out.push(`약어 "${k}"가 두 번 이상 있다. 위의 것이 쓰인다.`);
-  for (const k of dup(d.snippets.map((s) => s.name))) out.push(`스니펫 ";${k}"가 두 번 이상 있다. 위의 것이 쓰인다.`);
+  for (const k of dup(d.snippets.map((s) => s.name))) out.push(`간단 템플릿 ";${k}"가 두 번 이상 있다. 위의 것이 쓰인다.`);
   const loose = d.abbrevs.filter((a) => a.key && !a.exact).map((a) => a.key.toLowerCase());
   for (const k of dup(loose)) if (!dup(d.abbrevs.map((a) => a.key)).some((x) => x.toLowerCase() === k))
     out.push(`약어 "${k}"가 대소문자만 다르게 두 번 이상 있다. 대소문자가 꼭 같은 것이 먼저, 그다음은 위의 것이 쓰인다.`);
   const words = d.abbrevs.filter((a) => a.key && !a.exact && ENGLISH_WORDS.has(a.key.toLowerCase())).map((a) => a.key);
   if (words.length) out.push(`${words.join(", ")}: 소문자로 쓰면 영어 낱말(예: per day)과 겹친다. 겹치는 게 싫으면 "대소문자 구분"을 켠다.`);
   if (d.abbrevs.some((a) => !a.key && a.text)) out.push("약어 칸이 빈 줄이 있다. 그 줄은 쓰이지 않는다.");
-  if (d.snippets.some((s) => !s.name && s.body)) out.push("이름이 빈 스니펫이 있다. 그 스니펫은 쓰이지 않는다.");
+  if (d.snippets.some((s) => !s.name && s.body)) out.push("이름이 빈 간단 템플릿이 있다. 그 간단 템플릿은 쓰이지 않는다.");
   if (d.abbrevs.some((a) => /\s/.test(a.key))) out.push("약어에 공백이 들어 있으면 풀리지 않는다.");
   if (d.abbrevs.some((a) => a.key && (/^(t|d{1,3}|\d+)$/i.test(a.key) || periodToken(a.key.toLowerCase()) !== null))) out.push("t, d·dd·ddd, m·mm·mmm·m5, w·ww·www·w5, y·yy·yyy·y5 같은 꼴과 숫자만인 약어는 날짜 규칙과 겹친다. 날짜가 먼저다.");
   return out;

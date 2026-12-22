@@ -11,7 +11,7 @@ const type = (word: string, trig = " ", d: Dict = DEFAULT_DICT) => {
 };
 
 describe("기본 사전", () => {
-  it("약어 107개와 스니펫 4개", () => {
+  it("약어 107개와 간단 템플릿 4개", () => {
     expect(DEFAULT_DICT.abbrevs).toHaveLength(107);
     expect(DEFAULT_DICT.snippets.map((x) => x.name)).toEqual(["soap", "hpi", "sz", "nex"]);
   });
@@ -42,7 +42,7 @@ describe("기본 사전", () => {
   });
 });
 
-describe("스니펫 단추", () => {
+describe("간단 템플릿 단추", () => {
   const base: Dict = { version: 1, abbrevs: [], snippets: [{ name: "soap", body: "" }, { name: "nex", body: "" }] };
   it("정한 적이 없으면 여섯 칸이 모두 비어 있다", () => {
     expect(quickOf(base)).toEqual(["", "", "", "", "", ""]);

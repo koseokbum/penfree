@@ -4,10 +4,10 @@ import { dictProblems } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "../dict/defaults.ts";
 import { exportDict, mergeDefaults, parseDict, quickOf, toggleQuick } from "../dict/store.ts";
 
-/** 사전(약어·스니펫) 편집. 고치는 즉시 저장된다(App이 localStorage에 쓴다). */
+/** 사전(약어·간단 템플릿) 편집. 고치는 즉시 저장된다(App이 localStorage에 쓴다). */
 export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict) => void }) {
   const [status, setStatus] = useState("");
-  // 약어·스니펫 칸과 스니펫 하나하나는 처음에 접어 둔다. 펼친 스니펫의 번호만 기억한다.
+  // 약어·간단 템플릿 칸과 간단 템플릿 하나하나는 처음에 접어 둔다. 펼친 간단 템플릿의 번호만 기억한다.
   const [openSnips, setOpenSnips] = useState<Set<number>>(() => new Set());
   const file = useRef<HTMLInputElement>(null);
   const toggleSnip = (i: number) =>
@@ -16,11 +16,11 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
       if (!next.delete(i)) next.add(i);
       return next;
     });
-  // 노트패드 위 띠의 스니펫 단추 여섯 칸. 칸마다 스니펫 이름("": 빈 칸).
+  // 노트패드 위 띠의 간단 템플릿 단추 여섯 칸. 칸마다 간단 템플릿 이름("": 빈 칸).
   const quick = quickOf(dict);
   const removeSnip = (i: number) => {
     const snippets = dict.snippets.filter((_, j) => j !== i);
-    // 지운 스니펫이 단추에 올라 있었으면 그 칸을 비운다(같은 이름이 또 있으면 그대로 둔다).
+    // 지운 간단 템플릿이 단추에 올라 있었으면 그 칸을 비운다(같은 이름이 또 있으면 그대로 둔다).
     const gone = dict.snippets[i]?.name;
     const keep = !gone || !dict.quick || snippets.some((s) => s.name === gone);
     onChange({ ...dict, snippets, ...(keep ? {} : { quick: quick.map((q) => (q === gone ? "" : q)) }) });
@@ -59,7 +59,7 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
       const d = parseDict(JSON.parse(await f.text()));
       onChange(d);
       resort();
-      setStatus(`가져왔다: 약어 ${d.abbrevs.length}개, 스니펫 ${d.snippets.length}개.`);
+      setStatus(`가져왔다: 약어 ${d.abbrevs.length}개, 간단 템플릿 ${d.snippets.length}개.`);
     } catch (err) {
       setStatus(`가져오지 못했다: ${(err as Error).message}`);
     }
@@ -83,14 +83,14 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
         />
         <button
           type="button"
-          title="기본 사전에 있는데 지금 사전에 없는 약어·스니펫만 뒤에 덧붙인다. 고친 것은 그대로 둔다."
+          title="기본 사전에 있는데 지금 사전에 없는 약어·간단 템플릿만 뒤에 덧붙인다. 고친 것은 그대로 둔다."
           onClick={() => {
             const m = mergeDefaults(dict);
-            if (m.abbrevs + m.snippets === 0) setStatus("기본 약어·스니펫이 이미 모두 있다.");
+            if (m.abbrevs + m.snippets === 0) setStatus("기본 약어·간단 템플릿이 이미 모두 있다.");
             else {
               onChange(m.dict);
               resort();
-              setStatus(`기본 사전에서 약어 ${m.abbrevs}개, 스니펫 ${m.snippets}개를 덧붙였다.`);
+              setStatus(`기본 사전에서 약어 ${m.abbrevs}개, 간단 템플릿 ${m.snippets}개를 덧붙였다.`);
             }
           }}
         >
@@ -163,10 +163,10 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
 
       <details className="dict-sec">
         <summary>
-          <h2>스니펫 <small>{dict.snippets.length}개 · ;이름 다음 Tab · {"<<힌트>>"}는 채울 칸 · {"<<=값>>"}은 Tab으로 확정하는 기본값 칸 · {"{today}"}는 오늘 날짜</small></h2>
+          <h2>간단 템플릿 <small>{dict.snippets.length}개 · ;이름 다음 Tab · {"<<힌트>>"}는 채울 칸 · {"<<=값>>"}은 Tab으로 확정하는 기본값 칸 · {"{today}"}는 오늘 날짜</small></h2>
         </summary>
         <p className="quick-help">
-          <b>노트패드 단추</b> 자주 쓰는 스니펫 줄의 <b>1~6</b>를 누르면 노트패드 위 띠의 그 번호 단추에 올라간다. 다시 누르면 내려간다.
+          <b>노트패드 단추</b> 자주 쓰는 간단 템플릿 줄의 <b>1~6</b>를 누르면 노트패드 위 띠의 그 번호 단추에 올라간다. 다시 누르면 내려간다.
           {" 지금: "}
           {quick.map((q, n) => (
             <span key={n} className={q ? "quick-now" : "quick-now empty"}>
@@ -235,12 +235,12 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
           type="button"
           className="mini add"
           onClick={() => {
-            // 새 스니펫은 바로 쓸 수 있게 펼쳐서 넣는다.
+            // 새 간단 템플릿은 바로 쓸 수 있게 펼쳐서 넣는다.
             setOpenSnips((prev) => new Set(prev).add(dict.snippets.length));
             onChange({ ...dict, snippets: [...dict.snippets, { name: "", body: "" }] });
           }}
         >
-          + 스니펫 추가
+          + 간단 템플릿 추가
         </button>
       </details>
     </div>

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Dict, Edit } from "../expand/engine.ts";
 import {
   TRIGGERS,
@@ -39,6 +39,22 @@ const PADS = 3;
 /** 칸 높이를 끌어서 바꿀 때의 가장 작은 높이(px)와, 바꾼 높이를 기억하는 저장 키. */
 const PAD_MIN = 80;
 const PAD_HEIGHTS_KEY = "penfree.padheights";
+/** 닫아 둔 칸의 번호(0부터)를 기억하는 저장 키. */
+const PADS_CLOSED_KEY = "penfree.padsclosed";
+
+/** 저장해 둔 닫힌 칸을 읽는다. 읽을 수 없거나 모두 닫혀 있으면 다 연다. */
+function loadOpen(): boolean[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(PADS_CLOSED_KEY) ?? "[]");
+    if (Array.isArray(v)) {
+      const open = Array.from({ length: PADS }, (_, i) => !v.includes(i));
+      if (open.some(Boolean)) return open;
+    }
+  } catch {
+    // 읽을 수 없으면 모두 연 채로 시작한다.
+  }
+  return Array(PADS).fill(true);
+}
 
 /**
  * pos 자리에 친 따옴표에 짝을 넣을지. 글자 바로 뒤(patient's, don't, 5")나 글자 바로 앞이면 짝을 넣지 않는다.
@@ -57,14 +73,17 @@ function isEmptyPair(a: string | undefined, b: string | undefined): boolean {
 }
 
 /**
- * 노트패드. 메모장처럼 쓰고, 단어 경계에서 날짜·약어를, Tab에서 스니펫을 푼다.
- * 칸이 세 개다(EMR 경과기록의 세 칸). 칸마다 따로 복사한다. 확장·후보·스니펫 단추는 지금 쓰는 칸에서 움직인다.
+ * 노트패드. 메모장처럼 쓰고, 단어 경계에서 날짜·약어를, Tab에서 간단 템플릿을 푼다.
+ * 칸이 세 개다(EMR 경과기록의 세 칸). 쓰지 않는 칸은 닫아 둘 수 있고, 번호는 그대로다. 칸마다 따로 복사한다. 확장·후보·간단 템플릿 단추는 지금 쓰는 칸에서 움직인다.
  * 본문은 이 화면의 state에만 있다. 저장하지 않는다.
  */
 export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boolean; onOpenDict: () => void }) {
   const [texts, setTexts] = useState<string[]>(() => Array(PADS).fill(""));
   // 지금 쓰는 칸(마지막으로 커서를 둔 칸). 아래 ref는 늘 이 칸의 입력 창을 가리킨다.
-  const [cur, setCur] = useState(0);
+  // 열려 있는 칸. 적어도 하나는 열려 있다. 닫은 칸도 화면에서만 감추므로 글과 Ctrl+Z 기록이 남는다.
+  const [open, setOpen] = useState<boolean[]>(loadOpen);
+  const openCount = open.filter(Boolean).length;
+  const [cur, setCur] = useState(() => open.indexOf(true));
   const pads = useRef<(HTMLTextAreaElement | null)[]>([]);
   // 방금 고친 칸과 그 본문. 자동 복사는 이것만 본다(칸을 옮겨 다니기만 해서는 복사하지 않는다).
   const [typed, setTyped] = useState<{ pad: number; text: string } | null>(null);
@@ -76,7 +95,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
   const [heights, setHeights] = useState<(number | null)[]>(() => {
     try {
       const v: unknown = JSON.parse(localStorage.getItem(PAD_HEIGHTS_KEY) ?? "null");
-      if (Array.isArray(v) && v.length === PADS && v.every((x) => typeof x === "number" && x >= PAD_MIN)) return v as number[];
+      if (Array.isArray(v) && v.length === PADS && v.every((x) => x === null || (typeof x === "number" && x >= PAD_MIN))) return v as (number | null)[];
     } catch {
       // 읽을 수 없으면 기본 높이로 시작한다.
     }
@@ -86,27 +105,54 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     if (heights.every((h) => h === null)) localStorage.removeItem(PAD_HEIGHTS_KEY);
     else localStorage.setItem(PAD_HEIGHTS_KEY, JSON.stringify(heights));
   }, [heights]);
-  // 끌기 시작한 손잡이 번호, 그때의 마우스 높이와 세 칸의 높이.
-  const drag = useRef<{ i: number; y: number; start: number[] } | null>(null);
+  useEffect(() => {
+    const closed = open.flatMap((o, i) => (o ? [] : [i]));
+    if (closed.length) localStorage.setItem(PADS_CLOSED_KEY, JSON.stringify(closed));
+    else localStorage.removeItem(PADS_CLOSED_KEY);
+  }, [open]);
+  // 다시 연 칸. 화면에 나타난 뒤 커서를 둔다.
+  const reopened = useRef<number | null>(null);
+  useEffect(() => {
+    if (reopened.current === null) return;
+    pads.current[reopened.current]?.focus();
+    reopened.current = null;
+  }, [open]);
+  /** i번 칸을 닫거나 연다. 남은 칸이 화면을 고르게 채우도록 칸 높이는 처음으로 돌린다. */
+  const togglePad = (i: number) => {
+    if (open[i]) {
+      if (openCount === 1) return;
+      if (i === cur) {
+        // 쓰던 칸을 닫으면 커서를 다음 칸(없으면 앞 칸)으로 옮긴다.
+        const next = open.findIndex((o, j) => o && j > i);
+        pads.current[next >= 0 ? next : open.lastIndexOf(true, i - 1)]?.focus();
+      }
+    } else reopened.current = i;
+    setOpen(open.map((o, j) => (j === i ? !o : o)));
+    setHeights(Array(PADS).fill(null));
+  };
+  // 끌기 시작한 손잡이 번호, 그 아래에 열린 칸(없으면 -1), 그때의 마우스 높이와 칸 높이(닫힌 칸은 null).
+  const drag = useRef<{ i: number; below: number; y: number; start: (number | null)[] } | null>(null);
   const onHandleDown = (i: number, e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault(); // 쓰던 칸의 커서를 빼앗지 않는다
-    const start = pads.current.slice(0, PADS).map((t) => t?.offsetHeight ?? PAD_MIN);
-    drag.current = { i, y: e.clientY, start };
+    const start = open.map((o, j) => (o ? (pads.current[j]?.offsetHeight ?? PAD_MIN) : null));
+    drag.current = { i, below: open.indexOf(true, i + 1), y: e.clientY, start };
     e.currentTarget.setPointerCapture(e.pointerId);
     setHeights(start);
   };
-  /** 칸 사이 손잡이는 위 칸을 키운 만큼 아래 칸을 줄인다(전체 높이는 그대로). 맨 아래 손잡이는 3번 칸만 바꾼다. */
+  /** 칸 사이 손잡이는 위 칸을 키운 만큼 아래 칸을 줄인다(전체 높이는 그대로). 맨 아래 손잡이는 그 위 칸만 바꾼다. */
   const onHandleMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current;
     if (!d) return;
     const next = [...d.start];
     const dy = e.clientY - d.y;
-    if (d.i < PADS - 1) {
-      const move = Math.max(PAD_MIN - d.start[d.i], Math.min(d.start[d.i + 1] - PAD_MIN, dy));
-      next[d.i] += move;
-      next[d.i + 1] -= move;
+    const upper = d.start[d.i] ?? PAD_MIN;
+    if (d.below >= 0) {
+      const lower = d.start[d.below] ?? PAD_MIN;
+      const move = Math.max(PAD_MIN - upper, Math.min(lower - PAD_MIN, dy));
+      next[d.i] = upper + move;
+      next[d.below] = lower - move;
     } else {
-      next[d.i] = Math.max(PAD_MIN, d.start[d.i] + dy);
+      next[d.i] = Math.max(PAD_MIN, upper + dy);
     }
     setHeights(next);
   };
@@ -181,13 +227,13 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
       const n = Number(m[1]) - 1;
       if (n >= PADS) return;
       e.preventDefault();
-      void copyPad(n);
+      // 닫힌 칸은 복사하지 않는다(보이지 않는 글이나 빈 칸이 클립보드를 덮지 않게).
+      if (open[n]) void copyPad(n);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active]);
-
+  }, [active, open]);
 
   const { token, start } = tokenBefore(text, caret);
   const cands = useMemo(() => candidates(token, dict), [token, dict]);
@@ -229,7 +275,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     return true;
   };
 
-  /** 스니펫 단추: 커서 자리(선택한 글이 있으면 그 자리)에 스니펫을 넣고 첫 칸을 선택한다. 바로 Backspace면 되돌린다. */
+  /** 간단 템플릿 단추: 커서 자리(선택한 글이 있으면 그 자리)에 간단 템플릿을 넣고 첫 칸을 선택한다. 바로 Backspace면 되돌린다. */
   const insertSnippet = (name: string) => {
     const ta = ref.current;
     const sn = dict.snippets.find((x) => x.name === name);
@@ -263,7 +309,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
   };
 
   /**
-   * Tab: 스니펫·약어를 풀고, 없으면 다음 «칸», 칸도 없으면 공백 두 개. Shift+Tab은 이전 칸.
+   * Tab: 간단 템플릿·약어를 풀고, 없으면 다음 «칸», 칸도 없으면 공백 두 개. Shift+Tab은 이전 칸.
    * 기본값 칸 «=값»이 선택되어 있으면 값을 확정하고 다음 칸으로 간다.
    */
   const runTab = (back: boolean) => {
@@ -327,12 +373,17 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     done(ed);
   };
 
-  /** 새로 쓰기(버튼, Alt+N): 묻지 않고 세 칸을 모두 지운다. execCommand로 지워서 칸마다 Ctrl+Z로 되살릴 수 있다. */
+  /** 새로 쓰기(버튼, Alt+N): 묻지 않고 닫힌 칸까지 모두 지운다. execCommand로 지워서 칸마다 Ctrl+Z로 되살릴 수 있다. */
   const clearAll = () => {
-    // 뒤 칸부터 지워서 커서가 1번 칸에 남게 한다.
+    // 뒤 칸부터 지워서 커서가 맨 위 칸에 남게 한다.
     for (let i = PADS - 1; i >= 0; i--) {
       const ta = pads.current[i];
       if (!ta) continue;
+      if (!open[i]) {
+        // 감춘 칸에는 커서를 둘 수 없어 execCommand가 다른 칸을 지운다. 값을 직접 비운다.
+        if (ta.value) setPadText(i, "");
+        continue;
+      }
       ta.focus();
       ta.select();
       if (ta.value && !document.execCommand("delete")) setPadText(i, "");
@@ -499,7 +550,15 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
         <button type="button" onClick={() => void copy()}>
           지금 칸 복사 <kbd>Ctrl+Enter</kbd>
         </button>
-        <span className="quick" role="group" aria-label="스니펫 단추">
+        {open.map(
+          (o, i) =>
+            !o && (
+              <button key={i} type="button" className="pad-open" title={`닫아 둔 ${i + 1}번 칸을 다시 연다.`} onClick={() => togglePad(i)}>
+                + {i + 1}번 칸{texts[i].trim() && " (글 있음)"}
+              </button>
+            ),
+        )}
+        <span className="quick" role="group" aria-label="간단 템플릿 단추">
           {quickOf(dict).map((name, n) => {
             const has = !!name && dict.snippets.some((x) => x.name === name);
             return has ? (
@@ -507,7 +566,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
                 key={n}
                 type="button"
                 className="quick-btn"
-                title={`스니펫 ;${name}을 커서 자리에 넣는다. 예약어 등록의 스니펫에서 바꾼다.`}
+                title={`간단 템플릿 ;${name}을 커서 자리에 넣는다. 예약어 등록의 간단 템플릿에서 바꾼다.`}
                 onMouseDown={(ev) => ev.preventDefault()}
                 onClick={() => insertSnippet(name)}
               >
@@ -518,30 +577,42 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
                 key={n}
                 type="button"
                 className="quick-btn empty"
-                title={`빈 스니펫 단추 ${n + 1}. 누르면 예약어 등록으로 간다. 스니펫 줄의 ${n + 1}을 누르면 여기에 올라온다.`}
+                title={`빈 간단 템플릿 단추 ${n + 1}. 누르면 예약어 등록으로 간다. 간단 템플릿 줄의 ${n + 1}을 누르면 여기에 올라온다.`}
                 onClick={onOpenDict}
               >
-                + 스니펫 {n + 1}
+                + 템플릿 {n + 1}
               </button>
             );
           })}
         </span>
       </div>
       <div className="editor-body">
-        <div className="pads">
+        <div className="pads" style={{ "--pads": openCount } as CSSProperties}>
         {texts.map((padText, i) => (
         <Fragment key={i}>
-        <div className={i === cur ? "note-wrap cur" : "note-wrap"}>
+        <div className={i === cur ? "note-wrap cur" : "note-wrap"} hidden={!open[i]}>
         <span className="pad-no" title={`${i + 1}번 칸`}>{i + 1}</span>
+        <div className="pad-tools">
         <button
           type="button"
-          className="pad-copy"
           title={`${i + 1}번 칸의 글을 클립보드에 복사한다. EMR의 그 칸에서 Ctrl+V로 붙인다.`}
           onMouseDown={(ev) => ev.preventDefault()}
           onClick={() => void copyPad(i)}
         >
           복사 <kbd>Ctrl+Alt+{i + 1}</kbd>
         </button>
+        {openCount > 1 && (
+          <button
+            type="button"
+            aria-label={`${i + 1}번 칸 닫기`}
+            title={`${i + 1}번 칸을 닫는다. 쓴 글은 남고, 위 띠의 "+ ${i + 1}번 칸"을 누르면 다시 열린다.`}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => togglePad(i)}
+          >
+            ×
+          </button>
+        )}
+        </div>
         {i === cur && (
         <span
           className={`ime ${layout ?? "unknown"}`}
@@ -554,7 +625,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
         <textarea
           ref={(el) => {
             pads.current[i] = el;
-            if (i === 0 && el && !ref.current) ref.current = el;
+            if (i === cur && el && !ref.current) ref.current = el;
           }}
           className="note"
           style={heights[i] === null ? undefined : { height: heights[i]!, minHeight: PAD_MIN }}
@@ -612,14 +683,15 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
           onCompositionEnd={() => window.setTimeout(flushTab, 0)}
         />
         </div>
+        {open[i] && (
         <div
           className="pad-handle"
           role="separator"
           aria-orientation="horizontal"
           title={
-            i < PADS - 1
-              ? `위아래로 끌어 ${i + 1}번 칸과 ${i + 2}번 칸의 높이를 바꾼다. 두 번 누르면 세 칸 모두 처음 높이로 돌아간다.`
-              : `위아래로 끌어 ${i + 1}번 칸의 높이를 바꾼다. 두 번 누르면 세 칸 모두 처음 높이로 돌아간다.`
+            open.includes(true, i + 1)
+              ? `위아래로 끌어 ${i + 1}번 칸과 ${open.indexOf(true, i + 1) + 1}번 칸의 높이를 바꾼다. 두 번 누르면 모든 칸이 처음 높이로 돌아간다.`
+              : `위아래로 끌어 ${i + 1}번 칸의 높이를 바꾼다. 두 번 누르면 모든 칸이 처음 높이로 돌아간다.`
           }
           onPointerDown={(e) => onHandleDown(i, e)}
           onPointerMove={onHandleMove}
@@ -627,6 +699,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
           onPointerCancel={() => (drag.current = null)}
           onDoubleClick={() => setHeights(Array(PADS).fill(null))}
         />
+        )}
         </Fragment>
         ))}
         </div>
@@ -648,7 +721,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
         )}
       </div>
       <footer className="bottom">
-        <div className="who">노트패드 세 칸 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막에 쓴 칸의 본문이 클립보드에 남는다)</div>
+        <div className="who">노트패드 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막에 쓴 칸의 본문이 클립보드에 남는다)</div>
         <div className="tip">
           <svg className="tip-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />

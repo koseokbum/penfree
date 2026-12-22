@@ -97,7 +97,7 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 .dim { color: var(--dim); font-size: 0.9em; }
 .editor-bar, .dict-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .editor-body { position: relative; padding: 12px 16px; }
-textarea.note { width: 100%; min-height: max(150px, calc((100vh - 290px) / 3)); font-family: var(--mono); font-size: 1.05em; line-height: 1.55; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); resize: none; }
+textarea.note { width: 100%; min-height: max(150px, calc((100vh - 290px) / var(--pads, 3))); font-family: var(--mono); font-size: 1.05em; line-height: 1.55; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--input); color: var(--text); resize: none; }
 textarea.note:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px var(--ring); }
 /* 후보 목록: 있을 때만 노트패드 오른쪽 위(복사 단추 아래)에 떠서 보인다. */
 .cands { position: absolute; top: 52px; right: 40px; z-index: 2; display: flex; flex-direction: column; gap: 4px; max-width: 320px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
@@ -122,7 +122,7 @@ textarea.note:focus { outline: none; border-color: var(--accent); box-shadow: 0 
 .semi { font-family: var(--mono); font-weight: 700; }
 textarea.snip-body { width: 100%; font-family: var(--mono); font-size: 0.95em; line-height: 1.45; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .note-wrap { position: relative; }
-/* 노트패드 세 칸을 위에서 아래로 쌓는다. 칸마다 왼쪽 위에 번호, 오른쪽 위에 복사 단추가 있다. */
+/* 노트패드 세 칸을 위에서 아래로 쌓는다. 칸마다 왼쪽 위에 번호, 오른쪽 위에 복사·닫기 단추가 있다. 열린 칸 수(--pads)로 화면 높이를 나눈다. */
 .pads { display: flex; flex-direction: column; min-width: 0; }
 /* 칸 아래의 손잡이. 위아래로 끌어 칸 높이를 바꾼다(Editor.tsx). 가운데 짧은 막대가 손잡이 표시다. */
 .pad-handle { flex: none; height: 14px; display: flex; align-items: center; justify-content: center; cursor: row-resize; touch-action: none; user-select: none; }
@@ -131,7 +131,10 @@ textarea.snip-body { width: 100%; font-family: var(--mono); font-size: 0.95em; l
 .note-wrap textarea.note { display: block; }
 .pad-no { position: absolute; top: 8px; left: 12px; z-index: 1; min-width: 1.9em; padding: 2px 0; border-radius: 6px; text-align: center; font-weight: 700; font-size: 0.95em; background: var(--soft); color: var(--dim); pointer-events: none; user-select: none; }
 .note-wrap.cur .pad-no { background: var(--accent); color: #fff; }
-.pad-copy { position: absolute; top: 6px; right: 22px; z-index: 1; padding: 2px 8px; font-size: 0.88em; }
+.pad-tools { position: absolute; top: 6px; right: 22px; z-index: 1; display: flex; gap: 4px; }
+.pad-tools button { padding: 2px 8px; font-size: 0.88em; }
+/* 닫아 둔 칸을 다시 여는 단추(위 띠). */
+.pad-open { border-style: dashed; background: transparent; }
 .ime { position: absolute; top: 8px; left: 46px; z-index: 1; display: inline-flex; align-items: center; gap: 4px; min-width: 2.2em; justify-content: center; padding: 2px 8px; border-radius: 6px; font-weight: 700; font-size: 0.95em; pointer-events: none; user-select: none; }
 .ime.ko { background: #1d7a46; color: #fff; }
 .ime.en { background: #1f5fbf; color: #fff; }
@@ -145,11 +148,11 @@ textarea.note { padding-top: 38px; padding-bottom: 5em; } /* 아래 여백: 마�
 /* 복사 알림("2번 칸 12:44:08 복사됨"): 바탕은 그대로 두고 글자만 형광 초록. 라이트의 흰 바탕에서는 형광색이 안 보여서 조금 짙은 초록을 쓴다. */
 .autocopy .copied { margin-left: 6px; color: #00a626; font-weight: 700; }
 :root[data-theme="dark"] .autocopy .copied { color: #39ff14; }
-/* 노트패드 위 띠의 스니펫 단추 여섯 개. 빈 칸은 점선으로 흐리게 둔다. */
+/* 노트패드 위 띠의 간단 템플릿 단추 여섯 개. 빈 칸은 점선으로 흐리게 둔다. */
 .quick { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line); }
 .quick-btn { font-family: var(--mono); max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quick-btn.empty { font-family: inherit; border-style: dashed; background: transparent; color: var(--dim); }
-/* 예약어 등록: 스니펫 줄마다 단추 번호 1~6. 올라가 있는 번호는 강조색으로 채운다. */
+/* 예약어 등록: 간단 템플릿 줄마다 단추 번호 1~6. 올라가 있는 번호는 강조색으로 채운다. */
 .slots { display: inline-flex; gap: 2px; margin: 0 4px; }
 .slot { min-width: 1.9em; padding: 1px 0; font-size: 0.85em; color: var(--dim); }
 .slot.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }

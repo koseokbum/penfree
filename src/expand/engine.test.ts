@@ -177,7 +177,7 @@ describe("약어", () => {
   });
 });
 
-describe("스니펫", () => {
+describe("간단 템플릿", () => {
   it(";soap + Tab, 첫 칸 선택", () => {
     const { out, edit } = type("경과\n;soap", "\t");
     expect(out).toBe("경과\nS: «주관적 호소»\nO: «진찰·검사 소견»\nA: «평가»\nP: «계획»");
@@ -216,7 +216,7 @@ describe("스니펫", () => {
   it("{today}는 오늘 날짜", () => {
     expect(type(";hpi", "\t").out.split("\n")[0]).toBe("[HPI] (2026-12-18)");
   });
-  it("스페이스로는 스니펫을 넣지 않고, 없는 이름은 그대로", () => {
+  it("스페이스로는 간단 템플릿을 넣지 않고, 없는 이름은 그대로", () => {
     expect(type(";soap", " ").out).toBe(";soap ");
     expect(type(";nope", "\t").edit).toBeNull();
   });
@@ -231,7 +231,7 @@ describe("되돌리기", () => {
     expect(applyEdit(after, r)).toBe("LEV ");
     expect(r.select).toEqual([4, 4]);
   });
-  it("스니펫 되돌리기", () => {
+  it("간단 템플릿 되돌리기", () => {
     const e = planExpansion(";sz", 3, "\t", dict, NOW)!;
     expect(applyEdit(applyEdit(";sz", e), revertEdit(e))).toBe(";sz");
   });
@@ -291,7 +291,7 @@ describe("자판 짐작", () => {
 });
 
 describe("한글 자판으로 돌리라는 표시", () => {
-  it("날짜·기간을 풀면 korean, 약어·스니펫은 아니다", () => {
+  it("날짜·기간을 풀면 korean, 약어·간단 템플릿은 아니다", () => {
     for (const w of ["t", "d", "ddd", "d2", "w", "m3", "yy", "1205", "261205", "ㅇ2"]) expect(type(w, " ").edit?.korean).toBe(true);
     expect(type("LEV", " ").edit?.korean).toBeUndefined();
     expect(type(";soap", "\t").edit?.korean).toBeUndefined();
@@ -314,7 +314,7 @@ describe("한글 자판으로 친 약어·날짜", () => {
     expect(type("펨", " ").out).toBe("valproate ");
     expect(type("츜", " ").out).toBe("carbamazepine ");
   });
-  it("스니펫", () => {
+  it("간단 템플릿", () => {
     const { out } = type(";내메", "\t");
     expect(out.startsWith("S: «주관적 호소»")).toBe(true);
   });

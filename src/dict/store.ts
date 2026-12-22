@@ -1,14 +1,14 @@
-// 사전(약어·스니펫)만 브라우저 localStorage에 저장한다. 기록 본문은 어디에도 저장하지 않는다.
+// 사전(약어·간단 템플릿)만 브라우저 localStorage에 저장한다. 기록 본문은 어디에도 저장하지 않는다.
 import type { Dict } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "./defaults.ts";
 
 // 저장 키는 앱 이름(EzWriting4Dr)을 바꾸기 전 그대로 둔다. 바꾸면 저장해 둔 사전이 사라진다.
 export const STORE_KEY = "penfree.dict.v1";
 
-/** 노트패드 위 띠에 두는 스니펫 단추의 수. */
+/** 노트패드 위 띠에 두는 간단 템플릿 단추의 수. */
 export const QUICK_SLOTS = 6;
 
-/** 스니펫 단추에 올린 스니펫 이름을 칸 수만큼 돌려준다. 빈 칸은 "". */
+/** 간단 템플릿 단추에 올린 간단 템플릿 이름을 칸 수만큼 돌려준다. 빈 칸은 "". */
 export function quickOf(d: Dict): string[] {
   return Array.from({ length: QUICK_SLOTS }, (_, i) => d.quick?.[i] ?? "");
 }
@@ -62,7 +62,7 @@ export function exportDict(d: Dict): void {
 }
 
 /**
- * 기본 사전에 있지만 지금 사전에 없는 약어(대소문자 무시)와 스니펫(이름)을 뒤에 덧붙인다.
+ * 기본 사전에 있지만 지금 사전에 없는 약어(대소문자 무시)와 간단 템플릿(이름)을 뒤에 덧붙인다.
  * 이미 있는 것은 고친 내용 그대로 둔다. 덧붙인 개수도 돌려준다.
  */
 export function mergeDefaults(d: Dict): { dict: Dict; abbrevs: number; snippets: number } {
