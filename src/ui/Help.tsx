@@ -5,7 +5,7 @@ export function Help() {
       <h1>사용법</h1>
       <p className="lead">
         진료 기록을 큰 글씨의 메모장에 편하게 쓰고, 다 쓴 글을 복사해서 EMR에 붙여 넣는 도구입니다. 날짜, 약어, 자주 쓰는 문장은 몇 글자만 쳐도
-        자동으로 완성됩니다.
+        자동으로 완성됩니다. 이 설명은 <b>Chrome</b>이나 <b>Firefox</b> 브라우저에서 쓰는 것을 전제로 합니다.
       </p>
 
       <section className="intro">
