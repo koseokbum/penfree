@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from "react";
 import type { Dict } from "../expand/engine.ts";
 import { dictProblems } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "../dict/defaults.ts";
-import { exportDict, mergeDefaults, parseDict, quickOf, toggleQuick } from "../dict/store.ts";
+import { exportDict, mergeDefaults, parseDict, pinnedOf, quickOf, replaceSlotName, togglePinned, toggleQuick } from "../dict/store.ts";
+
+const PINNED_LABELS = ["왼쪽", "오른쪽"];
 
 /** 사전(약어·간단 템플릿) 편집. 고치는 즉시 저장된다(App이 localStorage에 쓴다). */
 export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict) => void }) {
@@ -18,12 +20,15 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
     });
   // 노트패드 위 띠의 간단 템플릿 단추 여섯 칸. 칸마다 간단 템플릿 이름("": 빈 칸).
   const quick = quickOf(dict);
+  // 노트패드 아래 "항상 보임" 두 칸(왼쪽, 오른쪽).
+  const pinned = pinnedOf(dict);
   const removeSnip = (i: number) => {
     const snippets = dict.snippets.filter((_, j) => j !== i);
-    // 지운 간단 템플릿이 단추에 올라 있었으면 그 칸을 비운다(같은 이름이 또 있으면 그대로 둔다).
+    // 지운 간단 템플릿이 단추나 "항상 보임" 칸에 올라 있었으면 그 칸을 비운다(같은 이름이 또 있으면 그대로 둔다).
     const gone = dict.snippets[i]?.name;
-    const keep = !gone || !dict.quick || snippets.some((s) => s.name === gone);
-    onChange({ ...dict, snippets, ...(keep ? {} : { quick: quick.map((q) => (q === gone ? "" : q)) }) });
+    const keep = !gone || snippets.some((s) => s.name === gone);
+    const next = { ...dict, snippets };
+    onChange(keep ? next : replaceSlotName(next, gone, ""));
     // 지운 것 뒤의 번호를 하나씩 당긴다.
     setOpenSnips((prev) => new Set([...prev].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j))));
   };
@@ -48,10 +53,11 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
   const setSnippet = (i: number, k: "name" | "body", v: string) => {
     const val = k === "name" ? v.trim().replace(/^;/, "") : v;
     const snippets = dict.snippets.map((s, j) => (j === i ? { ...s, [k]: val } : s));
-    // 이름을 바꾸면 단추에 올린 이름도 따라 바꾼다(같은 옛 이름이 또 남아 있으면 그대로 둔다).
+    // 이름을 바꾸면 단추와 "항상 보임" 칸에 올린 이름도 따라 바꾼다(같은 옛 이름이 또 남아 있으면 그대로 둔다).
     const old = dict.snippets[i]?.name;
-    const follow = k === "name" && !!old && !!dict.quick && quick.includes(old) && !snippets.some((s) => s.name === old);
-    onChange({ ...dict, snippets, ...(follow ? { quick: quick.map((q) => (q === old ? val : q)) } : {}) });
+    const follow = k === "name" && !!old && !snippets.some((s) => s.name === old);
+    const next = { ...dict, snippets };
+    onChange(follow ? replaceSlotName(next, old, val) : next);
   };
 
   const importFile = async (f: File) => {
@@ -174,6 +180,15 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
             </span>
           ))}
         </p>
+        <p className="quick-help">
+          <b>항상 보임</b> 간단 템플릿 줄의 <b>왼쪽</b>이나 <b>오른쪽</b>을 누르면 그 내용이 노트패드 아래 두 칸에 늘 들어 있다. 거기서 고쳐 써도 여기의 본문은 바뀌지 않는다. 다시 누르면 내려간다.
+          {" 지금: "}
+          {pinned.map((q, n) => (
+            <span key={n} className={q ? "quick-now" : "quick-now empty"}>
+              {PINNED_LABELS[n]} {q ? `;${q}` : "비어 있음"}
+            </span>
+          ))}
+        </p>
         {dict.snippets.map((s, i) => {
           const open = openSnips.has(i);
           // 같은 이름이 둘이면 위의 것이 쓰이므로, 단추 표시도 위의 것에만 켠다.
@@ -211,6 +226,31 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
                         onClick={() => onChange(toggleQuick(dict, n, s.name))}
                       >
                         {n + 1}
+                      </button>
+                    );
+                  })}
+                </span>
+                <span className="slots pin" role="group" aria-label="항상 보임">
+                  <span className="slots-label">항상 보임</span>
+                  {pinned.map((q, n) => {
+                    const on = !!s.name && first && q === s.name;
+                    return (
+                      <button
+                        key={n}
+                        type="button"
+                        className={on ? "slot on" : "slot"}
+                        aria-pressed={on}
+                        disabled={!s.name || !first}
+                        title={
+                          !s.name
+                            ? "이름을 먼저 적는다"
+                            : on
+                              ? `노트패드 아래 ${PINNED_LABELS[n]} 칸에서 내린다`
+                              : `노트패드 아래 ${PINNED_LABELS[n]} 칸에 늘 띄운다${q ? ` (지금은 ;${q})` : ""}`
+                        }
+                        onClick={() => onChange(togglePinned(dict, n, s.name))}
+                      >
+                        {PINNED_LABELS[n]}
                       </button>
                     );
                   })}

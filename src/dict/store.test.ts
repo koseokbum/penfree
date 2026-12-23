@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Dict } from "../expand/engine.ts";
 import { planExpansion } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "./defaults.ts";
-import { mergeDefaults, parseDict, quickOf, toggleQuick } from "./store.ts";
+import { mergeDefaults, parseDict, pinnedOf, quickOf, replaceSlotName, togglePinned, toggleQuick } from "./store.ts";
 
 const NOW = "2026-12-18";
 const type = (word: string, trig = " ", d: Dict = DEFAULT_DICT) => {
@@ -11,9 +11,14 @@ const type = (word: string, trig = " ", d: Dict = DEFAULT_DICT) => {
 };
 
 describe("기본 사전", () => {
-  it("약어 107개와 간단 템플릿 4개", () => {
+  it("약어 107개와 간단 템플릿 5개", () => {
     expect(DEFAULT_DICT.abbrevs).toHaveLength(107);
-    expect(DEFAULT_DICT.snippets.map((x) => x.name)).toEqual(["soap", "hpi", "sz", "nex"]);
+    expect(DEFAULT_DICT.snippets.map((x) => x.name)).toEqual(["soap", "hpi", "sz", "nex", "coma"]);
+  });
+  it(";coma에는 Tab만으로 확정되는 정상값 칸이 없다", () => {
+    const body = DEFAULT_DICT.snippets.find((x) => x.name === "coma")!.body;
+    expect(body).toContain("GCS");
+    expect(body).not.toContain("«=");
   });
   it("약어를 풀어 쓴다", () => {
     expect(type("LEV")).toBe("levetiracetam ");
@@ -60,6 +65,29 @@ describe("간단 템플릿 단추", () => {
     const d = toggleQuick(base, 2, "nex");
     expect(quickOf(parseDict(JSON.parse(JSON.stringify(d))))).toEqual(["", "", "nex", "", "", ""]);
     expect(parseDict(JSON.parse(JSON.stringify(base))).quick).toBeUndefined();
+  });
+});
+
+describe("항상 보임", () => {
+  const base: Dict = { version: 1, abbrevs: [], snippets: [{ name: "soap", body: "" }, { name: "nex", body: "" }] };
+  it("정한 적이 없으면 두 칸이 비어 있고, 누르면 띄우고 다시 누르면 내린다", () => {
+    expect(pinnedOf(base)).toEqual(["", ""]);
+    const d = togglePinned(base, 1, "nex");
+    expect(pinnedOf(d)).toEqual(["", "nex"]);
+    expect(pinnedOf(togglePinned(d, 0, "nex"))).toEqual(["nex", ""]);
+    expect(pinnedOf(togglePinned(d, 1, "nex"))).toEqual(["", ""]);
+  });
+  it("내보낸 JSON에서 다시 읽고, 옛 사전에는 없어도 된다", () => {
+    const d = togglePinned(base, 0, "soap");
+    expect(pinnedOf(parseDict(JSON.parse(JSON.stringify(d))))).toEqual(["soap", ""]);
+    expect(parseDict(JSON.parse(JSON.stringify(base))).pinned).toBeUndefined();
+  });
+  it("간단 템플릿 이름을 바꾸거나 지우면 단추와 함께 따라간다", () => {
+    const d = toggleQuick(togglePinned(base, 0, "soap"), 2, "soap");
+    const r = replaceSlotName(d, "soap", "s2");
+    expect([pinnedOf(r)[0], quickOf(r)[2]]).toEqual(["s2", "s2"]);
+    expect(pinnedOf(replaceSlotName(d, "soap", ""))).toEqual(["", ""]);
+    expect(replaceSlotName(base, "soap", "s2")).toEqual(base);
   });
 });
 

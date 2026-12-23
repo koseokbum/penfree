@@ -244,7 +244,7 @@ describe("후보와 사전 점검", () => {
     expect(candidates("le", dict).map((c) => c.insert)).toEqual(["levetiracetam"]);
     expect(candidates("P", dict)).toEqual([]);
     expect(candidates("PH", dict).map((c) => c.insert)).toEqual(["phenytoin", "past history"]);
-    expect(candidates(";", dict).map((c) => c.label)).toEqual([";soap", ";hpi", ";sz", ";nex"]);
+    expect(candidates(";", dict).map((c) => c.label)).toEqual([";soap", ";hpi", ";sz", ";nex", ";coma"]);
   });
   it("기본 사전은 알릴 문제가 없다", () => {
     expect(dictProblems(dict)).toEqual([]);

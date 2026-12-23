@@ -9,6 +9,11 @@ export function isDesktop(): boolean {
   return "__TAURI_INTERNALS__" in window;
 }
 
+/** macOS에서 돌고 있으면 true. 확대·축소 같은 단축키 안내를 Cmd로 보여 줄 때 쓴다. */
+export function isMac(): boolean {
+  return /Mac/i.test(navigator.platform || navigator.userAgent);
+}
+
 export async function connectDesktop(): Promise<void> {
   if (!isDesktop()) return;
   const { getCurrentWindow } = await import("@tauri-apps/api/window");

@@ -37,6 +37,8 @@ export interface Dict {
   snippets: Snippet[];
   /** 노트패드 위 띠의 간단 템플릿 단추. 칸마다 간단 템플릿 이름, 빈 칸은 "". 정한 적이 없으면 없다. */
   quick?: string[];
+  /** 노트패드 아래 "항상 보임" 두 칸(왼쪽, 오른쪽)에 띄울 간단 템플릿 이름, 빈 칸은 "". 정한 적이 없으면 없다. */
+  pinned?: string[];
 }
 
 /** 확장 한 번. text의 [from, to)를 insert로 바꾸고 select 범위를 선택한다. */

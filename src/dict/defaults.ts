@@ -1,5 +1,5 @@
 // 처음 쓰는 사전. 예약어 등록 화면에서 고치면 이 값 대신 브라우저(localStorage)에 저장한 사전을 쓴다.
-// 개발자가 브라우저 앱에서 고른 사전(약어 107개, 간단 템플릿 4개)을 기본으로 삼았다. 병원·개인 관례에 맞게 예약어 등록 화면에서 고친다.
+// 개발자가 브라우저 앱에서 고른 사전(약어 107개, 간단 템플릿 4개)에 ;coma를 더해 기본으로 삼았다. 병원·개인 관례에 맞게 예약어 등록 화면에서 고친다.
 // exact: true는 "대소문자 구분": 소문자로 쓰면 영어 낱말·단위와 겹치는 것(cc, ha, age, mg …)이다.
 import type { Abbrev, Dict } from "../expand/engine.ts";
 
@@ -209,6 +209,56 @@ No neck stiffness («=-»)
 Brudzinski's sign («=-»)
 Kernig's sign («=-»)`;
 
+// 혼수 환자의 신경학적 검사. NEX와 달리 «=값»을 쓰지 않는다. Tab만 쳐서 검사하지 않은 반사가
+// 정상으로 남는 일을 막으려고 모두 직접 채우는 칸으로 둔다.
+const COMA = `[Neurologic Examination - Coma] ({today} «HH:MM»)
+Confounders
+  sedatives/opioids : «none|<약물, 마지막 투여 시각>»
+  neuromuscular blocker : «none|<약물, 마지막 투여 시각>»
+  BT «__» / BP «__/__» / SpO2 «__» / glucose «__»
+  intubation : «no|yes»
+
+Consciousness
+  M/S : «drowsy|stupor|semicoma|coma»
+  GCS : E«1-4» V«1-5|T» M«1-6» (total «__|__T»)
+  FOUR score : E«0-4» M«0-4» B«0-4» R«0-4» (total «__/16»)
+  response to voice : «none|eye opening|obeys command»
+  response to pain (supraorbital/nail bed) : «none|<반응>»
+
+Brainstem reflex
+  pupil size (Rt./Lt.) : «__mm/__mm», «isocoric|anisocoric»
+  PLR (Rt./Lt.) : «++/++|+/+|-/-»
+  eye position : «midline|gaze deviation to Rt.|to Lt.|skew|dysconjugate»
+  spontaneous eye movement : «none|roving|ocular bobbing|nystagmus»
+  blink to threat (Rt./Lt.) : «+/+|-/-»
+  corneal reflex (Rt./Lt.) : «+/+|-/-»
+  oculocephalic reflex : «intact|impaired|absent|not done (경추 손상 미배제)»
+  vestibulo-ocular reflex (ice water) : «intact|impaired|absent|not done»
+  facial grimace to pain : «symmetric|asymmetric (Rt.|Lt.)|absent»
+  gag/cough reflex : «+/+|-/-»
+
+Respiration
+  pattern : «regular|Cheyne-Stokes|central hyperventilation|apneustic|ataxic|ventilator»
+  breathing over ventilator : «yes|no|N/A»
+
+Motor
+  spontaneous movement : «none|<부위>»
+  response to pain
+    Rt. arm «localizing|withdrawal|flexor|extensor|none» / Lt. arm «localizing|withdrawal|flexor|extensor|none»
+    Rt. leg «withdrawal|triple flexion|extensor|none» / Lt. leg «withdrawal|triple flexion|extensor|none»
+  muscle tone : «normal|flaccid|spastic|rigid»
+  abnormal movement : «none|myoclonus|subtle twitching (눈꺼풀·얼굴·손가락)|tonic-clonic»
+
+Reflex
+  DTR (Rt./Lt.) : «++/++»
+  Babinski (Rt./Lt.) : «-/-|+/+»
+  Ankle clonus (Rt./Lt.) : «-/-|+/+»
+
+Meningeal irritation sign
+  neck stiffness : «-|+|not done (경추 손상 미배제)»
+
+Impression : «structural|toxic-metabolic|r/o NCSE|undetermined»`;
+
 export const DEFAULT_DICT: Dict = {
   version: 1,
   abbrevs: ABBREVS,
@@ -217,5 +267,6 @@ export const DEFAULT_DICT: Dict = {
     { name: "hpi", body: HPI },
     { name: "sz", body: SZ },
     { name: "nex", body: NEX },
+    { name: "coma", body: COMA },
   ],
 };

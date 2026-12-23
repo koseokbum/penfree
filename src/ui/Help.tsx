@@ -1,7 +1,19 @@
+import { useRef } from "react";
+import { downloadText } from "../download.ts";
+import { isDesktop, isMac } from "./desktop.ts";
+import { toMarkdown } from "./markdown.ts";
+
 /** 사용법. 처음 쓰는 의사가 위에서부터 읽으면 바로 쓸 수 있게, 진료 흐름 순서로 쉬운 말로 적는다(자세한 것은 README). */
 export function Help() {
+  const guide = useRef<HTMLDivElement>(null);
+  const download = () => {
+    if (guide.current) downloadText("EzWriting4Dr-사용법.md", toMarkdown(guide.current), "text/markdown;charset=utf-8");
+  };
   return (
-    <div className="guide">
+    <div className="guide" ref={guide}>
+      <button type="button" className="guide-dl" data-md="skip" title="이 사용법을 Markdown(.md) 파일로 내려받는다." onClick={download}>
+        Markdown으로 내려받기
+      </button>
       <h1>사용법</h1>
       <p className="lead">
         진료 기록을 큰 글씨의 메모장에 편하게 쓰고, 다 쓴 글을 복사해서 EMR에 붙여 넣는 도구입니다. 날짜, 약어, 자주 쓰는 문장은 몇 글자만 쳐도
@@ -23,11 +35,11 @@ export function Help() {
         <h2>1. 기본 순서: 쓰고 → 복사하고 → EMR에 붙여 넣기</h2>
         <ul>
           <li>
-            <b>노트패드</b> 화면에는 글 쓰는 칸이 <b>세 개</b> 있습니다. EMR 경과기록의 세 칸에 하나씩 맞춰 쓰면 됩니다. 필요 없는 칸은 오른쪽 위의 <b>×</b>로 닫아
+            <b>노트패드</b> 화면에는 글 쓰는 칸이 <b>세 개</b> 있고, 그 아래에 미리 정한 내용이 들어 있는 <b>항상 보임</b> 칸이 두 개 있습니다(8번). 위 세 칸은 EMR 경과기록의 세 칸에 하나씩 맞춰 쓰면 됩니다. 필요 없는 칸은 오른쪽 위의 <b>×</b>로 닫아
             한두 칸만 쓸 수 있습니다(9번).
           </li>
           <li>다 썼으면 칸 오른쪽 위의 <b>복사</b>를 누르고, EMR의 해당 칸에서 <kbd>Ctrl</kbd>+<kbd>V</kbd>로 붙여 넣습니다.</li>
-          <li>다음 환자로 넘어갈 때는 <b>새로 쓰기</b>를 눌러 모든 칸을 한꺼번에 비웁니다.</li>
+          <li>다음 환자로 넘어갈 때는 <b>새로 쓰기</b>를 눌러 모든 칸을 한꺼번에 비웁니다. "항상 보임" 칸은 처음 내용으로 돌아갑니다.</li>
         </ul>
         <p className="note-line">
           <b>쓴 글은 어디에도 저장되지 않습니다.</b> 창을 닫거나 새로고침하면 사라지므로, 다 쓰면 바로 EMR에 붙여 넣으세요.
@@ -95,7 +107,7 @@ export function Help() {
             <b>정상 소견이 미리 든 칸:</b> <kbd>Tab</kbd>만 누르면 정상 소견이 그대로 들어가고 다음 칸으로 갑니다. 이상 소견이 있는 칸만 고쳐 쓰면 됩니다.
           </li>
         </ul>
-        <p className="note-line">처음에는 <code>;soap</code>, <code>;hpi</code>(현병력), <code>;sz</code>(발작 양상), <code>;nex</code>(신경학적 검사)가 들어 있습니다.</p>
+        <p className="note-line">처음에는 <code>;soap</code>, <code>;hpi</code>(현병력), <code>;sz</code>(발작 양상), <code>;nex</code>(신경학적 검사), <code>;coma</code>(혼수 환자의 신경학적 검사)가 들어 있습니다.</p>
       </section>
 
       <section>
@@ -131,7 +143,7 @@ export function Help() {
             </tr>
           </thead>
           <tbody>
-            <tr><td>1 · 2 · 3번 칸 복사</td><td>칸 오른쪽 위 <b>복사</b>, 또는 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> · <kbd>2</kbd> · <kbd>3</kbd></td></tr>
+            <tr><td>1~5번 칸 복사(4·5번은 "항상 보임")</td><td>칸 오른쪽 위 <b>복사</b>, 또는 <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>1</kbd> ~ <kbd>5</kbd></td></tr>
             <tr><td>지금 쓰고 있는 칸 복사</td><td><b>지금 칸 복사</b>, 또는 <kbd>Ctrl</kbd>+<kbd>Enter</kbd></td></tr>
             <tr><td>EMR에 붙여 넣기</td><td>EMR의 해당 칸을 누르고 <kbd>Ctrl</kbd>+<kbd>V</kbd></td></tr>
             <tr><td>모든 칸 비우기</td><td><b>새로 쓰기</b>, 또는 <kbd>Alt</kbd>+<kbd>N</kbd></td></tr>
@@ -188,6 +200,11 @@ export function Help() {
           <li>
             <b>간단 템플릿 단추에 올리기:</b> 간단 템플릿 줄에 있는 숫자 <b>1~6</b>를 누르면 노트패드 위쪽의 그 번호 단추에 올라갑니다. 한 번 더 누르면 내려갑니다.
           </li>
+          <li>
+            <b>항상 보임:</b> 간단 템플릿 줄의 <b>왼쪽</b>이나 <b>오른쪽</b>을 누르면 그 내용이 노트패드 아래 4번·5번 칸에 미리 들어 있습니다. 다른 칸처럼 고쳐 쓰고,
+            붙여 넣고, 복사할 수 있습니다. 거기서 고친 글은 등록한 템플릿에 영향을 주지 않으며, <b>처음 내용으로</b>나 <b>새로 쓰기</b>를 누르면 원래 내용으로
+            돌아갑니다. <b>왼쪽</b>·<b>오른쪽</b>을 한 번 더 누르면 내려갑니다.
+          </li>
           <li>고치면 바로 저장됩니다. 따로 저장 단추를 누를 필요가 없습니다.</li>
           <li>
             <b>다른 PC로 옮기거나 동료와 나누기:</b> <b>예약어 사전(JSON) 내보내기</b>로 파일을 받아, 다른 PC에서 <b>가져오기</b>로 엽니다. 백업용으로도 가끔
@@ -204,7 +221,16 @@ export function Help() {
         <h2>9. 화면 보기</h2>
         <ul>
           <li>
-            <b>글씨 크기:</b> <kbd>Ctrl</kbd>을 누른 채 마우스 휠을 굴리거나 <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd>를 누릅니다. <kbd>Ctrl</kbd>+<kbd>0</kbd>은 원래 크기입니다.
+            <b>글씨 크기:</b>{" "}
+            {isMac() ? (
+              <>
+                <kbd>Cmd</kbd>+<kbd>=</kbd> / <kbd>-</kbd>를 누릅니다.{isDesktop() && <> <kbd>Ctrl</kbd>을 누른 채 마우스 휠을 굴려도 됩니다.</>} <kbd>Cmd</kbd>+<kbd>0</kbd>은 원래 크기입니다.
+              </>
+            ) : (
+              <>
+                <kbd>Ctrl</kbd>을 누른 채 마우스 휠을 굴리거나 <kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>-</kbd>를 누릅니다. <kbd>Ctrl</kbd>+<kbd>0</kbd>은 원래 크기입니다.
+              </>
+            )}
           </li>
           <li><b>밝기:</b> 오른쪽 위의 <b>다크 · 라이트</b>로 고릅니다. 처음에는 다크입니다.</li>
           <li>

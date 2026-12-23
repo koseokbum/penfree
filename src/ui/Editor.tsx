@@ -19,7 +19,7 @@ import { today } from "../expand/dates.ts";
 import { detectLayout } from "../expand/ime.ts";
 import { summarizeLabs } from "../expand/labs.ts";
 import type { Layout } from "../expand/ime.ts";
-import { quickOf } from "../dict/store.ts";
+import { PINNED_SLOTS, pinnedOf, quickOf } from "../dict/store.ts";
 import { copyText } from "./copy.ts";
 import { keepCaretVisible } from "./caret.ts";
 
@@ -36,6 +36,16 @@ const QUOTES = new Set(["'", '"']);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 /** 노트패드 칸 수. EMR 경과기록의 세 칸에 맞춘다. */
 const PADS = 3;
+/** 아래 "항상 보임" 칸(4·5번)까지 더한 수. 쓰는 법은 위 칸과 같고, 고른 간단 템플릿이 미리 들어 있는 것만 다르다. */
+const TOTAL = PADS + PINNED_SLOTS;
+/** 새 칸들의 처음 글. */
+const initialTexts = (): string[] => Array(TOTAL).fill("");
+/** "항상 보임" 칸에 미리 넣을 본문 [왼쪽, 오른쪽]. 고른 것이 없으면 "". */
+const pinnedBodies = (dict: Dict): string[] =>
+  pinnedOf(dict).map((name) => {
+    const sn = name ? dict.snippets.find((x) => x.name === name) : undefined;
+    return sn ? fillSnippet(sn.body, today()) : "";
+  });
 /** 칸 높이를 끌어서 바꿀 때의 가장 작은 높이(px)와, 바꾼 높이를 기억하는 저장 키. */
 const PAD_MIN = 80;
 const PAD_HEIGHTS_KEY = "penfree.padheights";
@@ -75,10 +85,11 @@ function isEmptyPair(a: string | undefined, b: string | undefined): boolean {
 /**
  * 노트패드. 메모장처럼 쓰고, 단어 경계에서 날짜·약어를, Tab에서 간단 템플릿을 푼다.
  * 칸이 세 개다(EMR 경과기록의 세 칸). 쓰지 않는 칸은 닫아 둘 수 있고, 번호는 그대로다. 칸마다 따로 복사한다. 확장·후보·간단 템플릿 단추는 지금 쓰는 칸에서 움직인다.
+ * 아래 4·5번 칸("항상 보임")은 예약어 등록에서 고른 간단 템플릿이 미리 들어 있고, 나머지는 위 칸과 똑같이 쓴다. 고쳐 써도 사전은 바뀌지 않는다.
  * 본문은 이 화면의 state에만 있다. 저장하지 않는다.
  */
 export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boolean; onOpenDict: () => void }) {
-  const [texts, setTexts] = useState<string[]>(() => Array(PADS).fill(""));
+  const [texts, setTexts] = useState<string[]>(initialTexts);
   // 지금 쓰는 칸(마지막으로 커서를 둔 칸). 아래 ref는 늘 이 칸의 입력 창을 가리킨다.
   // 열려 있는 칸. 적어도 하나는 열려 있다. 닫은 칸도 화면에서만 감추므로 글과 Ctrl+Z 기록이 남는다.
   const [open, setOpen] = useState<boolean[]>(loadOpen);
@@ -91,6 +102,22 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     setTexts((prev) => prev.map((x, j) => (j === i ? v : x)));
     setTyped({ pad: i, text: v });
   };
+  /** 4·5번 칸은 닫지 않으므로 늘 열려 있다. */
+  const isOpen = (i: number) => i >= PADS || open[i];
+  // "항상 보임" 칸에 마지막으로 넣은 본문. 칸의 글이 이것과 같으면 아직 손대지 않은 것이다.
+  const [filled, setFilled] = useState<string[]>(() => Array(PINNED_SLOTS).fill(""));
+  // 고른 간단 템플릿이나 그 본문이 바뀌면 다시 채운다. 이미 고쳐 쓴 칸은 덮지 않는다("처음 내용으로"나 새로 쓰기로 채운다).
+  useEffect(() => {
+    const next = pinnedBodies(dict);
+    if (next.every((b, n) => b === filled[n])) return;
+    setTexts((prev) =>
+      prev.map((x, i) => {
+        const n = i - PADS;
+        return n >= 0 && next[n] !== filled[n] && (x === filled[n] || !x.trim()) ? next[n] : x;
+      }),
+    );
+    setFilled(next);
+  }, [dict, filled]);
   // 칸 높이(px). null이면 화면 높이에 맞춘 기본 높이(styles.css). 칸 사이 손잡이를 끌면 바뀌고, 이 브라우저에 기억한다.
   const [heights, setHeights] = useState<(number | null)[]>(() => {
     try {
@@ -182,11 +209,11 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (texts.some((t) => t.trim())) e.preventDefault();
+      if (texts.some((t, i) => t.trim() && t !== filled[i - PADS])) e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [texts]);
+  }, [texts, filled]);
 
   // 자동 복사: 입력을 멈추고 잠시 뒤 방금 고친 칸의 본문을 클립보드에 넣는다. 켜고 끈 것만 기억한다(본문은 저장하지 않는다).
   const [autoCopy, setAutoCopy] = useState(() => localStorage.getItem(AUTO_COPY_KEY) !== "off");
@@ -217,18 +244,18 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     setCopiedAt(`${i + 1}번 칸${v.trim() ? "" : "(빈 칸)"} ${new Date().toTimeString().slice(0, 8)}`);
     setCopyFailed(false);
   };
-  // Ctrl+Alt+1~3(macOS는 Cmd+Option+1~3): 그 번호 칸 복사. 커서가 어디에 있어도 받게 창 전체에서 듣는다.
-  // Ctrl+1~3도 받지만, Chrome·Edge의 보통 탭에서는 브라우저가 탭 바꾸기로 먼저 가져가서 여기까지 오지 않는다.
+  // Ctrl+Alt+1~5(macOS는 Cmd+Option+1~5): 그 번호 칸 복사. 커서가 어디에 있어도 받게 창 전체에서 듣는다.
+  // Ctrl+1~5도 받지만, Chrome·Edge의 보통 탭에서는 브라우저가 탭 바꾸기로 먼저 가져가서 여기까지 오지 않는다.
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const m = /^Digit([1-9])$/.exec(e.code);
       if (!m || !(e.ctrlKey || e.metaKey) || e.shiftKey) return;
       const n = Number(m[1]) - 1;
-      if (n >= PADS) return;
+      if (n >= TOTAL) return;
       e.preventDefault();
       // 닫힌 칸은 복사하지 않는다(보이지 않는 글이나 빈 칸이 클립보드를 덮지 않게).
-      if (open[n]) void copyPad(n);
+      if (isOpen(n)) void copyPad(n);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -373,8 +400,28 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     done(ed);
   };
 
-  /** 새로 쓰기(버튼, Alt+N): 묻지 않고 닫힌 칸까지 모두 지운다. execCommand로 지워서 칸마다 Ctrl+Z로 되살릴 수 있다. */
+  /** "항상 보임" 칸을 고른 간단 템플릿의 본문으로 되돌린다. Ctrl+Z로 되살릴 수 있다. */
+  const refill = (i: number) => {
+    const ta = pads.current[i];
+    if (!ta) return;
+    const body = pinnedBodies(dict)[i - PADS];
+    if (ta.value !== body) {
+      ta.focus();
+      ta.select();
+      const ok = body ? document.execCommand("insertText", false, body) : document.execCommand("delete");
+      if (!ok) setPadText(i, body);
+      ta.setSelectionRange(0, 0);
+      ta.scrollTop = 0;
+      setCaret(0);
+    }
+    last.current = null;
+    // 미리 정해진 내용이 자동 복사로 클립보드를 덮지 않게 한다.
+    setTyped(null);
+  };
+
+  /** 새로 쓰기(버튼, Alt+N): 묻지 않고 닫힌 칸까지 모두 지운다. "항상 보임" 칸은 처음 내용으로 되돌린다. execCommand로 지워서 칸마다 Ctrl+Z로 되살릴 수 있다. */
   const clearAll = () => {
+    for (let i = TOTAL - 1; i >= PADS; i--) refill(i);
     // 뒤 칸부터 지워서 커서가 맨 위 칸에 남게 한다.
     for (let i = PADS - 1; i >= 0; i--) {
       const ta = pads.current[i];
@@ -533,6 +580,141 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     }
   };
 
+  /** 칸 하나(번호, 복사·닫기 단추, 한/영 표시, 입력 창). 위 세 칸과 아래 "항상 보임" 칸이 함께 쓴다. */
+  const renderPad = (i: number) => {
+    const pinned = i >= PADS;
+    const pinName = pinned ? pinnedOf(dict)[i - PADS] : "";
+    return (
+        <div className={i === cur ? "note-wrap cur" : "note-wrap"} hidden={!isOpen(i)}>
+        <span className="pad-no" title={`${i + 1}번 칸`}>{i + 1}</span>
+        <div className="pad-tools">
+        {pinned && !pinName && (
+          <button type="button" title="예약어 등록의 간단 템플릿 줄에서 이 칸에 늘 띄울 것을 고른다." onClick={onOpenDict}>
+            내용 고르기
+          </button>
+        )}
+        {pinned && pinName && texts[i] !== filled[i - PADS] && (
+          <button
+            type="button"
+            title={`고쳐 쓴 글을 지우고 ;${pinName}의 처음 내용으로 되돌린다. Ctrl+Z로 되살릴 수 있다.`}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => refill(i)}
+          >
+            처음 내용으로
+          </button>
+        )}
+        <button
+          type="button"
+          title={`${i + 1}번 칸의 글을 클립보드에 복사한다. EMR의 그 칸에서 Ctrl+V로 붙인다.`}
+          onMouseDown={(ev) => ev.preventDefault()}
+          onClick={() => void copyPad(i)}
+        >
+          복사 <kbd>Ctrl+Alt+{i + 1}</kbd>
+        </button>
+        {!pinned && openCount > 1 && (
+          <button
+            type="button"
+            aria-label={`${i + 1}번 칸 닫기`}
+            title={`${i + 1}번 칸을 닫는다. 쓴 글은 남고, 위 띠의 "+ ${i + 1}번 칸"을 누르면 다시 열린다.`}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => togglePad(i)}
+          >
+            ×
+          </button>
+        )}
+        </div>
+        {pinned && pinName && <span className="pin-name">;{pinName}</span>}
+        {i === cur && (
+        <span
+          className={`ime ${layout ?? "unknown"}`}
+          title="한/영 상태는 글자 키를 칠 때 짐작한다. 영문은 Caps Lock이 켜져 있으면 A, 꺼져 있으면 a. 앱을 연 뒤 글자를 한 번 치기 전에는 ?로 보인다."
+        >
+          {layout === "ko" ? "한" : layout === "en" ? (caps ? "A" : "a") : "?"}
+          {caps && layout === null && <span className="caps">Caps</span>}
+        </span>
+        )}
+        <textarea
+          ref={(el) => {
+            pads.current[i] = el;
+            if (i === cur && el && !ref.current) ref.current = el;
+          }}
+          className="note"
+          style={heights[i] == null ? undefined : { height: heights[i]!, minHeight: PAD_MIN }}
+          placeholder={pinned && !pinName ? '"내용 고르기"로 늘 띄울 간단 템플릿을 정합니다. 그냥 써도 됩니다.' : undefined}
+          aria-label={`노트패드 ${i + 1}번 칸`}
+          value={texts[i]}
+          onFocus={(e) => {
+            if (ref.current !== e.currentTarget) last.current = null;
+            ref.current = e.currentTarget;
+            setCur(i);
+            setCaret(e.currentTarget.selectionEnd);
+          }}
+          spellCheck={false}
+          onChange={(e) => {
+            setPadText(i, e.target.value);
+            setCaret(e.target.selectionEnd);
+            // 영문 상태의 트리거는 onKeyDown에서 막고 풀므로 여기까지 오지 않는다.
+            // 한글 조합을 끝내며 들어간 스페이스·Enter·구두점은 여기서 푼다.
+            const ie = e.nativeEvent as InputEvent;
+            // 한글 조합을 끝내며 들어간 괄호(키 입력 단계에서 처리하지 못한 것)도 짝을 맞춘다.
+            if (!ie.isComposing && ie.inputType === "insertText" && ie.data) {
+              const d = ie.data;
+              const v = e.target.value;
+              const c = e.target.selectionEnd;
+              if (PAIRS[d]) window.setTimeout(() => closeAfterInput(d), 0);
+              else if ((CLOSERS.has(d) || QUOTES.has(d)) && v[c] === d) window.setTimeout(() => skipAfterInput(d), 0);
+              else if (QUOTES.has(d) && canPairQuote(v, c - 1) && !WORD_CHAR.test(v[c] ?? "")) window.setTimeout(() => closeAfterInput(d), 0);
+            }
+            const trig = ie.inputType === "insertLineBreak" ? "\n" : ie.inputType === "insertText" ? ie.data : null;
+            if (!ie.isComposing && trig && TRIGGERS.has(trig)) window.setTimeout(() => expandAfterInput(trig), 0);
+          }}
+          onPaste={(e) => {
+            // EMR에서 복사한 CBC·전해질·일반화학 결과지는 한 줄 요약으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
+            const pasted = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
+            const summary = summarizeLabs(pasted);
+            if (!summary) return;
+            e.preventDefault();
+            const ta = e.currentTarget;
+            const from = ta.selectionStart;
+            const end = from + summary.length;
+            const ed: Edit = { from, to: ta.selectionEnd, insert: summary, select: [end, end], original: pasted };
+            apply(ed);
+            last.current = ed;
+          }}
+          onSelect={(e) => ref.current === e.currentTarget && setCaret(e.currentTarget.selectionEnd)}
+          onMouseDown={() => {
+            last.current = null;
+            byMouse.current = true;
+          }}
+          onKeyDown={(e) => {
+            byMouse.current = false;
+            onKeyDown(e);
+          }}
+          onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))}
+          onCompositionStart={() => setLayout("ko")}
+          onCompositionEnd={() => window.setTimeout(flushTab, 0)}
+        />
+        </div>
+    );
+  };
+
+  /** 후보 목록. 지금 쓰는 칸이 있는 쪽(위 칸들 또는 "항상 보임")에 띄운다. */
+  const candList = cands.length > 0 && (
+          <aside className={cur === PADS ? "cands left" : "cands"} aria-label="후보">
+            {cands.map((c, i) => (
+              <button
+                key={c.label}
+                type="button"
+                className="cand"
+                onMouseDown={(ev) => ev.preventDefault()}
+                onClick={() => pick(i)}
+              >
+                <kbd>Alt+{i + 1}</kbd> {c.label}
+              </button>
+            ))}
+          </aside>
+  );
+
   return (
     <div className="editor">
       <div className="editor-bar">
@@ -588,101 +770,9 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
       </div>
       <div className="editor-body">
         <div className="pads" style={{ "--pads": openCount } as CSSProperties}>
-        {texts.map((padText, i) => (
+        {texts.slice(0, PADS).map((_, i) => (
         <Fragment key={i}>
-        <div className={i === cur ? "note-wrap cur" : "note-wrap"} hidden={!open[i]}>
-        <span className="pad-no" title={`${i + 1}번 칸`}>{i + 1}</span>
-        <div className="pad-tools">
-        <button
-          type="button"
-          title={`${i + 1}번 칸의 글을 클립보드에 복사한다. EMR의 그 칸에서 Ctrl+V로 붙인다.`}
-          onMouseDown={(ev) => ev.preventDefault()}
-          onClick={() => void copyPad(i)}
-        >
-          복사 <kbd>Ctrl+Alt+{i + 1}</kbd>
-        </button>
-        {openCount > 1 && (
-          <button
-            type="button"
-            aria-label={`${i + 1}번 칸 닫기`}
-            title={`${i + 1}번 칸을 닫는다. 쓴 글은 남고, 위 띠의 "+ ${i + 1}번 칸"을 누르면 다시 열린다.`}
-            onMouseDown={(ev) => ev.preventDefault()}
-            onClick={() => togglePad(i)}
-          >
-            ×
-          </button>
-        )}
-        </div>
-        {i === cur && (
-        <span
-          className={`ime ${layout ?? "unknown"}`}
-          title="한/영 상태는 글자 키를 칠 때 짐작한다. 영문은 Caps Lock이 켜져 있으면 A, 꺼져 있으면 a. 앱을 연 뒤 글자를 한 번 치기 전에는 ?로 보인다."
-        >
-          {layout === "ko" ? "한" : layout === "en" ? (caps ? "A" : "a") : "?"}
-          {caps && layout === null && <span className="caps">Caps</span>}
-        </span>
-        )}
-        <textarea
-          ref={(el) => {
-            pads.current[i] = el;
-            if (i === cur && el && !ref.current) ref.current = el;
-          }}
-          className="note"
-          style={heights[i] === null ? undefined : { height: heights[i]!, minHeight: PAD_MIN }}
-          aria-label={`노트패드 ${i + 1}번 칸`}
-          value={padText}
-          onFocus={(e) => {
-            if (ref.current !== e.currentTarget) last.current = null;
-            ref.current = e.currentTarget;
-            setCur(i);
-            setCaret(e.currentTarget.selectionEnd);
-          }}
-          spellCheck={false}
-          onChange={(e) => {
-            setPadText(i, e.target.value);
-            setCaret(e.target.selectionEnd);
-            // 영문 상태의 트리거는 onKeyDown에서 막고 풀므로 여기까지 오지 않는다.
-            // 한글 조합을 끝내며 들어간 스페이스·Enter·구두점은 여기서 푼다.
-            const ie = e.nativeEvent as InputEvent;
-            // 한글 조합을 끝내며 들어간 괄호(키 입력 단계에서 처리하지 못한 것)도 짝을 맞춘다.
-            if (!ie.isComposing && ie.inputType === "insertText" && ie.data) {
-              const d = ie.data;
-              const v = e.target.value;
-              const c = e.target.selectionEnd;
-              if (PAIRS[d]) window.setTimeout(() => closeAfterInput(d), 0);
-              else if ((CLOSERS.has(d) || QUOTES.has(d)) && v[c] === d) window.setTimeout(() => skipAfterInput(d), 0);
-              else if (QUOTES.has(d) && canPairQuote(v, c - 1) && !WORD_CHAR.test(v[c] ?? "")) window.setTimeout(() => closeAfterInput(d), 0);
-            }
-            const trig = ie.inputType === "insertLineBreak" ? "\n" : ie.inputType === "insertText" ? ie.data : null;
-            if (!ie.isComposing && trig && TRIGGERS.has(trig)) window.setTimeout(() => expandAfterInput(trig), 0);
-          }}
-          onPaste={(e) => {
-            // EMR에서 복사한 CBC·전해질·일반화학 결과지는 한 줄 요약으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
-            const pasted = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
-            const summary = summarizeLabs(pasted);
-            if (!summary) return;
-            e.preventDefault();
-            const ta = e.currentTarget;
-            const from = ta.selectionStart;
-            const end = from + summary.length;
-            const ed: Edit = { from, to: ta.selectionEnd, insert: summary, select: [end, end], original: pasted };
-            apply(ed);
-            last.current = ed;
-          }}
-          onSelect={(e) => ref.current === e.currentTarget && setCaret(e.currentTarget.selectionEnd)}
-          onMouseDown={() => {
-            last.current = null;
-            byMouse.current = true;
-          }}
-          onKeyDown={(e) => {
-            byMouse.current = false;
-            onKeyDown(e);
-          }}
-          onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))}
-          onCompositionStart={() => setLayout("ko")}
-          onCompositionEnd={() => window.setTimeout(flushTab, 0)}
-        />
-        </div>
+        {renderPad(i)}
         {open[i] && (
         <div
           className="pad-handle"
@@ -704,46 +794,15 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
         ))}
         </div>
         {/* 후보: 약어 앞 두 글자나 ;를 쳤을 때만 노트패드 오른쪽 위에 떠서 보인다. 따로 자리를 차지하지 않는다. */}
-        {cands.length > 0 && (
-          <aside className="cands" aria-label="후보">
-            {cands.map((c, i) => (
-              <button
-                key={c.label}
-                type="button"
-                className="cand"
-                onMouseDown={(ev) => ev.preventDefault()}
-                onClick={() => pick(i)}
-              >
-                <kbd>Alt+{i + 1}</kbd> {c.label}
-              </button>
-            ))}
-          </aside>
-        )}
+        {cur < PADS && candList}
       </div>
-      <footer className="bottom">
-        <div className="who">노트패드 · 파일로 저장하지 않음 (탭을 닫거나 새로고침하면 사라진다. 자동 복사를 켜 두면 마지막에 쓴 칸의 본문이 클립보드에 남는다)</div>
-        <div className="tip">
-          <svg className="tip-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
-            <line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" strokeWidth="2" />
-            <line x1="8" y1="3" x2="8" y2="7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            <line x1="16" y1="3" x2="16" y2="7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <span>
-            오늘 날짜: <kbd>t</kbd> (한글 상태 <kbd>ㅅ</kbd>) · 어제 날짜: <kbd>d</kbd> (한글 상태 <kbd>ㅇ</kbd>) · 그다음 <kbd>스페이스</kbd>나{" "}
-            <kbd>Enter</kbd>
-          </span>
-        </div>
-        <div className="tip">
-          <svg className="tip-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
-            <line x1="15.4" y1="15.4" x2="21" y2="21" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
-          </svg>
-          <span>
-            화면 확대·축소: <kbd>Ctrl</kbd> + 마우스 휠, 또는 <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>Ctrl</kbd> + <kbd>-</kbd> · 원래 크기: <kbd>Ctrl</kbd> + <kbd>0</kbd>
-          </span>
-        </div>
-      </footer>
+      {/* 항상 보임: 예약어 등록에서 고른 간단 템플릿이 미리 들어 있는 4·5번 칸. */}
+      <div className="pinned">
+        {pinnedOf(dict).map((_, n) => (
+          <Fragment key={n}>{renderPad(PADS + n)}</Fragment>
+        ))}
+        {cur >= PADS && candList}
+      </div>
     </div>
   );
 }
