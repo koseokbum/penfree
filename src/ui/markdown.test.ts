@@ -16,6 +16,9 @@ describe("사용법을 Markdown으로", () => {
     const d = el("TABLE", el("THEAD", el("TR", el("TH", "키"), el("TH", "뜻"))), el("TBODY", el("TR", el("TD", el("KBD", "Tab")), el("TD"))));
     expect(toMarkdown(d)).toBe("| 키 | 뜻 |\n| --- | --- |\n| `Tab` |  |\n");
   });
+  it("표 안의 줄바꿈은 <br>로 남긴다", () => {
+    expect(toMarkdown(el("P", el("CODE", "LFT"), el("BR"), el("CODE", "Others")))).toBe("`LFT`<br>`Others`\n");
+  });
   it("기호로 끝난 굵은 글에 조사가 붙으면 <b>를 쓰고, 물결표는 취소선이 되지 않게 한다", () => {
     expect(toMarkdown(el("P", el("B", "×"), "로 닫고 ", el("B", "복사"), "를 누른다. 1~5번"))).toBe("<b>×</b>로 닫고 **복사**를 누른다. 1\\~5번\n");
   });

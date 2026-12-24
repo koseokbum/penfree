@@ -3,7 +3,7 @@ import type { Dict } from "../expand/engine.ts";
 import { downloadText } from "../download.ts";
 import { DEFAULT_DICT } from "./defaults.ts";
 
-// 저장 키는 앱 이름(EzWriting4Dr)을 바꾸기 전 그대로 둔다. 바꾸면 저장해 둔 사전이 사라진다.
+// 저장 키는 앱 이름을 바꾸기 전(penfree) 그대로 둔다. 바꾸면 저장해 둔 사전이 사라진다.
 export const STORE_KEY = "penfree.dict.v1";
 
 /** 노트패드 위 띠에 두는 간단 템플릿 단추의 수. */
@@ -65,23 +65,31 @@ export function parseDict(raw: unknown): Dict {
   };
 }
 
-export function loadDict(): Dict {
+/** 저장해 둔 사전. 없거나 읽을 수 없으면 null. */
+export function readStoredDict(): Dict | null {
   try {
     const s = localStorage.getItem(STORE_KEY);
-    if (s) return parseDict(JSON.parse(s));
+    return s ? parseDict(JSON.parse(s)) : null;
   } catch {
-    // 읽을 수 없으면 기본 사전으로 시작한다.
+    return null;
   }
-  return structuredClone(DEFAULT_DICT);
+}
+
+/** 저장해 둔 사전. 없으면 기본 사전으로 시작한다. */
+export function loadDict(): Dict {
+  return readStoredDict() ?? structuredClone(DEFAULT_DICT);
 }
 
 export function saveDict(d: Dict): void {
   localStorage.setItem(STORE_KEY, JSON.stringify(d));
 }
 
+/** 파일에 쓰는 사전(JSON)의 글. */
+export const dictJson = (d: Dict) => JSON.stringify(d, null, 2) + "\n";
+
 /** 사전을 JSON 파일로 내려받는다. */
 export function exportDict(d: Dict): void {
-  downloadText("EzWriting4Dr-dict.json", JSON.stringify(d, null, 2) + "\n", "application/json");
+  downloadText("EasyTypewriterForVincent-dict.json", dictJson(d), "application/json");
 }
 
 /**

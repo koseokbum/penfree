@@ -1,6 +1,14 @@
+mod registry;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
+    .invoke_handler(tauri::generate_handler![
+      registry::registry_path,
+      registry::registry_load,
+      registry::registry_save,
+      registry::registry_open
+    ])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

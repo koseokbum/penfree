@@ -7,7 +7,7 @@ import { toMarkdown } from "./markdown.ts";
 export function Help() {
   const guide = useRef<HTMLDivElement>(null);
   const download = () => {
-    if (guide.current) downloadText("EzWriting4Dr-사용법.md", toMarkdown(guide.current), "text/markdown;charset=utf-8");
+    if (guide.current) downloadText("EasyTypewriterForVincent-사용법.md", toMarkdown(guide.current), "text/markdown;charset=utf-8");
   };
   return (
     <div className="guide" ref={guide}>
@@ -121,9 +121,18 @@ export function Help() {
             </tr>
           </thead>
           <tbody>
-            <tr><td>CBC</td><td><code>CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)</code></td></tr>
+            <tr><td>CBC</td><td><code>CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)</code><br /><code>ESR 32↑</code> (ESR이 있으면 다음 줄에)</td></tr>
             <tr><td>BUN/Cr, 전해질</td><td><code>Electrolytes: BUN/Cr 15.2/0.38↓ (eGFR 99), Na/K 150.0/4.2</code></td></tr>
-            <tr><td>일반화학(간기능 등)</td><td><code>Blood chemistry: TP/Alb 7.0/4.2, Glu 92, AST/ALT 22/9, …</code></td></tr>
+            <tr>
+              <td>일반화학(간기능·전해질·지질 등)</td>
+              <td>
+                <code>LFT: TP/Alb 7.0/4.2, AST/ALT 22/9, …</code><br />
+                <code>Electrolytes: BUN/Cr 9.2/0.71 (eGFR 81), Na/K/Cl 137.8/4.4/102.4, …</code><br />
+                <code>Lipid profile: TC 180, HDL 50, LDL 110, TG 90</code><br />
+                <code>Others: Glu 92, LDH 192, …</code>
+              </td>
+            </tr>
+            <tr><td>동맥혈 가스(ABGA)</td><td><code>2026-01-02, 23:05 ABGA: pH 7.412, pCO2 38.0, pO2 120.5, …</code> (날짜와 시간은 결과지에 있을 때만)</td></tr>
           </tbody>
         </table>
         <ul>
@@ -186,10 +195,10 @@ export function Help() {
         <h2>8. 내 약어와 간단 템플릿 등록하기 (예약어 등록)</h2>
         <ul>
           <li>
-            <b>약어 추가:</b> "약어"를 펼치고 <b>+ 약어 추가</b>를 눌러, 약어와 풀어 쓴 말을 적습니다. 예: <code>LEV</code> / <code>levetiracetam</code>
+            <b>약어 추가:</b> 맨 위의 <b>+ 약어 추가</b>를 누르면 약어 목록 맨 위에 빈 줄이 생깁니다. 약어와 풀어 쓴 말을 적습니다. 예: <code>LEV</code> / <code>levetiracetam</code>
           </li>
           <li>
-            <b>간단 템플릿 추가:</b> "간단 템플릿"을 펼치고 <b>+ 간단 템플릿 추가</b>를 눌러, 이름과 본문을 적습니다. 이름을 <code>nex</code>로 지으면 노트패드에서{" "}
+            <b>간단 템플릿 추가:</b> 맨 위의 <b>+ 간단 템플릿 추가</b>를 눌러, 이름과 본문을 적습니다. 이름을 <code>nex</code>로 지으면 노트패드에서{" "}
             <code>;nex</code> <kbd>Tab</kbd>으로 불러옵니다. 본문에는 아래 표시를 쓸 수 있습니다.
             <ul>
               <li><code>{"<<주 호소>>"}</code> 불러온 뒤 직접 채울 빈칸(안의 글은 무엇을 쓸지 알려 주는 안내입니다)</li>
@@ -210,7 +219,12 @@ export function Help() {
             <b>다른 PC로 옮기거나 동료와 나누기:</b> <b>예약어 사전(JSON) 내보내기</b>로 파일을 받아, 다른 PC에서 <b>가져오기</b>로 엽니다. 백업용으로도 가끔
             내보내 두세요.
           </li>
-          <li><b>기본 약어 합치기</b>는 앱에 처음 들어 있던 약어 중 지금 없는 것만 다시 넣습니다. 내가 고친 것은 그대로 둡니다.</li>
+          <li>
+            <b>사전 폴더(데스크톱 앱):</b> 사전을 고치면 문서 폴더의 <code>EasyTypewriter\abbr-registry</code>에 <code>my-dict.json</code>으로도 저장됩니다. 그 안의{" "}
+            <code>backups</code>에는 그날 처음 고치기 직전의 사전이 날짜별로 10개까지 남습니다. 되돌리려면 <b>사전 폴더 열기</b>로 위치를 확인하고, <b>가져오기</b>로 그 날짜의
+            파일을 고릅니다. 브라우저에서 쓸 때는 이 기능이 없으니 내보내기로 백업하세요.
+          </li>
+          <li><b>가져오기</b>를 하면 지금 사전이 파일의 내용으로 바뀝니다. 앱의 기본 약어·간단 템플릿 중 파일에 없는 것은 저절로 더해지고, 파일에 있는 것은 그대로 둡니다.</li>
         </ul>
         <p className="note-line">
           <b>약어와 간단 템플릿에는 환자 이름·등록번호 같은 환자 정보를 넣지 마세요.</b> 이 내용은 PC에 계속 저장됩니다.

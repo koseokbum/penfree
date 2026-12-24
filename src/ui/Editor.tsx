@@ -25,7 +25,7 @@ import { keepCaretVisible } from "./caret.ts";
 
 const AUTO_COPY_KEY = "penfree.autocopy"; // 저장 키는 앱 이름을 바꾸기 전 그대로 둔다(설정이 사라지지 않게)
 /** 창 제목에 쓰는 앱 이름. windows/penfree-ime.ahk가 이 이름 뒤의 ⟦ko:번호⟧ 신호를 본다. */
-const APP_NAME = "EzWriting4Dr";
+const APP_NAME = "EasyTypewriter for Vincent";
 /** 입력을 멈춘 뒤 자동 복사까지 기다리는 시간(ms). */
 const AUTO_COPY_DELAY = 1000;
 /** 여는 괄호와 짝이 되는 닫는 괄호. 여는 괄호를 치면 닫는 괄호를 함께 넣는다. */

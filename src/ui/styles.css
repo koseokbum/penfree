@@ -72,11 +72,12 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 
 
 .mini { padding: 0 6px; font-size: 0.85em; color: var(--dim); border-color: transparent; background: transparent; }
-.mini.add { margin: 2px 0 4px; }
+/* 예약어 등록 맨 위의 추가 단추 둘. */
+.dict-add { border-color: var(--accent); font-weight: 600; }
 
 .dim { color: var(--dim); }
 
-/* ---- EzWriting4Dr: 화면 고르기, 노트패드, 예약어 등록 ---- */
+/* ---- EasyTypewriter for Vincent: 화면 고르기, 노트패드, 예약어 등록 ---- */
 .modebar { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 10px 20px; background: var(--bar-grad); }
 .modebar button { background: transparent; color: #e6eefa; border-color: transparent; padding: 6px 14px; font-size: 1.05em; }
 .modebar button:hover { background: rgba(255, 255, 255, 0.15); border-color: transparent; }

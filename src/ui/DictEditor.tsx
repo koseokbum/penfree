@@ -1,14 +1,29 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dict } from "../expand/engine.ts";
 import { dictProblems } from "../expand/engine.ts";
-import { DEFAULT_DICT } from "../dict/defaults.ts";
+import { openRegistry, useRegistry } from "../dict/registry.ts";
 import { exportDict, mergeDefaults, parseDict, pinnedOf, quickOf, replaceSlotName, togglePinned, toggleQuick } from "../dict/store.ts";
 
 const PINNED_LABELS = ["왼쪽", "오른쪽"];
 
+/**
+ * 보여 줄 순서(원래 번호의 목록). 이름이 빈 줄(방금 추가한 것)을 맨 위에 새것부터 두고, 나머지는 알파벳 순서(대소문자 무시)다.
+ * 같은 이름끼리는 저장 순서를 지킨다.
+ */
+function displayOrder(names: string[]): number[] {
+  return names
+    .map((k, i) => ({ k, i }))
+    .sort((x, y) => {
+      if (!x.k || !y.k) return x.k ? 1 : y.k ? -1 : y.i - x.i;
+      return x.k.localeCompare(y.k, "en", { sensitivity: "base", numeric: true });
+    })
+    .map((x) => x.i);
+}
+
 /** 사전(약어·간단 템플릿) 편집. 고치는 즉시 저장된다(App이 localStorage에 쓴다). */
 export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict) => void }) {
   const [status, setStatus] = useState("");
+  const registry = useRegistry();
   // 약어·간단 템플릿 칸과 간단 템플릿 하나하나는 처음에 접어 둔다. 펼친 간단 템플릿의 번호만 기억한다.
   const [openSnips, setOpenSnips] = useState<Set<number>>(() => new Set());
   const file = useRef<HTMLInputElement>(null);
@@ -34,19 +49,45 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
   };
   const problems = dictProblems(dict);
 
-  // 약어는 알파벳 순서(대소문자 무시)로 보여 준다. 저장 순서는 그대로 두므로 겹치는 약어는 여전히 앞의 것이 쓰인다.
-  // 치는 동안 줄이 자리를 옮기지 않게, 줄 수가 바뀌거나 사전을 통째로 바꿀 때·약어 칸을 다시 펼 때만 다시 정렬한다.
+  // 약어와 간단 템플릿은 알파벳 순서로 보여 준다. 저장 순서는 그대로 두므로 겹치는 것은 여전히 먼저 등록한 것이 쓰인다.
+  // 치는 동안 줄이 자리를 옮기지 않게, 줄 수가 바뀌거나 사전을 통째로 바꿀 때·칸을 다시 펼 때만 다시 정렬한다.
   const [sortTick, setSortTick] = useState(0);
   const resort = () => setSortTick((n) => n + 1);
   const abbrevOrder = useMemo(
-    () =>
-      dict.abbrevs
-        .map((a, i) => ({ k: a.key, i }))
-        .sort((x, y) => (!x.k ? 1 : !y.k ? -1 : x.k.localeCompare(y.k, "en", { sensitivity: "base", numeric: true })))
-        .map((x) => x.i),
+    () => displayOrder(dict.abbrevs.map((a) => a.key)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dict.abbrevs.length, sortTick],
   );
+  const snippetOrder = useMemo(
+    () => displayOrder(dict.snippets.map((s) => s.name)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dict.snippets.length, sortTick],
+  );
+
+  // 위 띠의 추가 단추: 그 칸을 펼치고 빈 줄을 목록 맨 위에 넣은 뒤, 화면에 나타나면 이름 입력에 커서를 둔다.
+  const abbrevSec = useRef<HTMLDetailsElement>(null);
+  const snippetSec = useRef<HTMLDetailsElement>(null);
+  const added = useRef<HTMLDetailsElement | null>(null);
+  useEffect(() => {
+    const input = added.current?.querySelector<HTMLInputElement>("input.k");
+    added.current = null;
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "center" });
+  }, [dict.abbrevs.length, dict.snippets.length]);
+  const reveal = (sec: HTMLDetailsElement | null) => {
+    if (sec) sec.open = true;
+    added.current = sec;
+  };
+  const addAbbrev = () => {
+    reveal(abbrevSec.current);
+    onChange({ ...dict, abbrevs: [...dict.abbrevs, { key: "", text: "" }] });
+  };
+  const addSnippet = () => {
+    reveal(snippetSec.current);
+    // 새 간단 템플릿은 바로 쓸 수 있게 펼쳐서 넣는다.
+    setOpenSnips((prev) => new Set(prev).add(dict.snippets.length));
+    onChange({ ...dict, snippets: [...dict.snippets, { name: "", body: "" }] });
+  };
 
   const setAbbrev = (i: number, k: "key" | "text", v: string) =>
     onChange({ ...dict, abbrevs: dict.abbrevs.map((a, j) => (j === i ? { ...a, [k]: k === "key" ? v.trim() : v } : a)) });
@@ -63,9 +104,12 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
   const importFile = async (f: File) => {
     try {
       const d = parseDict(JSON.parse(await f.text()));
-      onChange(d);
+      // 파일에 없는 기본 약어·간단 템플릿은 덧붙인다. 파일에 있는 것은 그대로 둔다.
+      const m = mergeDefaults(d);
+      onChange(m.dict);
       resort();
-      setStatus(`가져왔다: 약어 ${d.abbrevs.length}개, 간단 템플릿 ${d.snippets.length}개.`);
+      const extra = m.abbrevs + m.snippets > 0 ? ` 파일에 없던 기본 약어 ${m.abbrevs}개, 기본 간단 템플릿 ${m.snippets}개를 더했다.` : "";
+      setStatus(`가져왔다: 약어 ${d.abbrevs.length}개, 간단 템플릿 ${d.snippets.length}개.${extra}`);
     } catch (err) {
       setStatus(`가져오지 못했다: ${(err as Error).message}`);
     }
@@ -74,6 +118,8 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
   return (
     <div className="dict">
       <div className="dict-bar">
+        <button type="button" className="dict-add" onClick={addAbbrev}>+ 약어 추가</button>
+        <button type="button" className="dict-add" onClick={addSnippet}>+ 간단 템플릿 추가</button>
         <button type="button" onClick={() => exportDict(dict)}>예약어 사전(JSON) 내보내기</button>
         <button type="button" onClick={() => file.current?.click()}>예약어 사전(JSON) 가져오기</button>
         <input
@@ -87,36 +133,18 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
             e.target.value = "";
           }}
         />
-        <button
-          type="button"
-          title="기본 사전에 있는데 지금 사전에 없는 약어·간단 템플릿만 뒤에 덧붙인다. 고친 것은 그대로 둔다."
-          onClick={() => {
-            const m = mergeDefaults(dict);
-            if (m.abbrevs + m.snippets === 0) setStatus("기본 약어·간단 템플릿이 이미 모두 있다.");
-            else {
-              onChange(m.dict);
-              resort();
-              setStatus(`기본 사전에서 약어 ${m.abbrevs}개, 간단 템플릿 ${m.snippets}개를 덧붙였다.`);
-            }
-          }}
-        >
-          기본 약어 합치기
-        </button>
-        <button
-          type="button"
-          className="ghost"
-          onClick={() => {
-            if (window.confirm("사전을 처음 기본값으로 되돌릴까? 지금 사전은 사라진다(먼저 내보내 두면 안전하다).")) {
-              onChange(structuredClone(DEFAULT_DICT));
-              resort();
-              setStatus("기본 사전으로 되돌렸다.");
-            }
-          }}
-        >
-          기본값으로
-        </button>
-        <span className="dim">고치는 즉시 이 브라우저에 저장된다. 사전에는 환자 정보를 넣지 않는다.</span>
+        {registry.dir && (
+          <button type="button" title={registry.dir} onClick={() => void openRegistry()}>
+            사전 폴더 열기
+          </button>
+        )}
+        <span className="dim">
+          {registry.dir ? "고치는 즉시 앱과 abbr-registry 폴더에 저장된다." : "고치는 즉시 이 브라우저에 저장된다."} 사전에는 환자 정보를 넣지 않는다.
+          {registry.savedAt && !registry.error && ` (폴더에 ${registry.savedAt} 저장됨)`}
+        </span>
       </div>
+      {registry.error && <div className="banner warn">사전을 abbr-registry 폴더에 저장하지 못했다(앱 안에는 저장되어 있다): {registry.error}</div>}
+      {registry.restored && <div className="banner ok">앱에 저장된 사전이 없어서 abbr-registry 폴더의 사전을 불러왔다.</div>}
       {status && <div className="banner ok">{status}</div>}
       {problems.length > 0 && (
         <div className="banner warn">
@@ -126,7 +154,7 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
         </div>
       )}
 
-      <details className="dict-sec" onToggle={(e) => e.currentTarget.open && resort()}>
+      <details ref={abbrevSec} className="dict-sec" onToggle={(e) => e.currentTarget.open && resort()}>
         <summary>
           <h2>약어 <small>{dict.abbrevs.length}개 · 대소문자를 가리지 않는다(LEV·lev) · 단어 경계에서 풀린다</small></h2>
         </summary>
@@ -162,12 +190,9 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
             ); })}
           </tbody>
         </table>
-        <button type="button" className="mini add" onClick={() => onChange({ ...dict, abbrevs: [...dict.abbrevs, { key: "", text: "" }] })}>
-          + 약어 추가
-        </button>
       </details>
 
-      <details className="dict-sec">
+      <details ref={snippetSec} className="dict-sec" onToggle={(e) => e.currentTarget.open && resort()}>
         <summary>
           <h2>간단 템플릿 <small>{dict.snippets.length}개 · ;이름 다음 Tab · {"<<힌트>>"}는 채울 칸 · {"<<=값>>"}은 Tab으로 확정하는 기본값 칸 · {"{today}"}는 오늘 날짜</small></h2>
         </summary>
@@ -189,9 +214,10 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
             </span>
           ))}
         </p>
-        {dict.snippets.map((s, i) => {
+        {snippetOrder.map((i) => {
+          const s = dict.snippets[i];
           const open = openSnips.has(i);
-          // 같은 이름이 둘이면 위의 것이 쓰이므로, 단추 표시도 위의 것에만 켠다.
+          // 같은 이름이 둘이면 먼저 등록한 것이 쓰이므로, 단추 표시도 그것에만 켠다.
           const first = dict.snippets.findIndex((x) => x.name === s.name) === i;
           return (
             <div className="snip" key={i}>
@@ -271,17 +297,6 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
             </div>
           );
         })}
-        <button
-          type="button"
-          className="mini add"
-          onClick={() => {
-            // 새 간단 템플릿은 바로 쓸 수 있게 펼쳐서 넣는다.
-            setOpenSnips((prev) => new Set(prev).add(dict.snippets.length));
-            onChange({ ...dict, snippets: [...dict.snippets, { name: "", body: "" }] });
-          }}
-        >
-          + 간단 템플릿 추가
-        </button>
       </details>
     </div>
   );

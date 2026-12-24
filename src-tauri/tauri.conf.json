@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "EzWriting4Dr",
-  "mainBinaryName": "EzWriting4Dr",
-  "version": "0.1.0",
+  "productName": "EasyTypewriter for Vincent",
+  "mainBinaryName": "EasyTypewriterForVincent",
+  "version": "0.2.0",
   "identifier": "app.penfree.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "EzWriting4Dr",
+        "title": "EasyTypewriter for Vincent",
         "width": 1280,
         "height": 860,
         "minWidth": 720,

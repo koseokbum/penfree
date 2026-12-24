@@ -1,7 +1,7 @@
 [package]
 name = "penfree"
-version = "0.1.0"
-description = "EzWriting4Dr desktop app"
+version = "0.2.0"
+description = "EasyTypewriter for Vincent desktop app"
 authors = []
 license = ""
 repository = ""

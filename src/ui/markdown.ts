@@ -1,5 +1,5 @@
 // 화면에 그려진 사용법(Help.tsx)을 Markdown으로 바꾼다. 문서를 따로 두지 않아 화면과 늘 같다.
-// 사용법이 쓰는 태그만 다룬다: h1·h2, p, ul·li(겹침 포함), table, b, code, kbd. data-md="skip"은 뺀다.
+// 사용법이 쓰는 태그만 다룬다: h1·h2, p, ul·li(겹침 포함), table, b, code, kbd, br. data-md="skip"은 뺀다.
 
 /** DOM Node 중 여기서 쓰는 부분. */
 export interface MdNode {
@@ -20,6 +20,7 @@ function inline(nodes: MdNode[]): string {
     if (t === "#text") return (n.textContent ?? "").replace(/\s+/g, " ").replace(/[\\`*_~<[\]|]/g, "\\$&");
     if (t === "code" || t === "kbd") return "`" + (n.textContent ?? "").replaceAll("|", "\\|") + "`";
     if (t === "#comment") return "";
+    if (t === "br") return "<br>";
     return inline(kids(n));
   });
   return parts

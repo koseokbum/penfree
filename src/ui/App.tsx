@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Dict } from "../expand/engine.ts";
+import { saveToRegistry } from "../dict/registry.ts";
 import { loadDict, saveDict } from "../dict/store.ts";
 import { DictEditor } from "./DictEditor.tsx";
 import { Editor } from "./Editor.tsx";
@@ -19,7 +20,7 @@ const MODES: [Mode, string][] = [
   ["help", "사용법"],
 ];
 
-/** EzWriting4Dr: 노트패드, 예약어 등록, 사용법. 화면은 늘 붙어 있고 보이는 것만 바뀐다(입력이 남는다). */
+/** EasyTypewriter for Vincent: 노트패드, 예약어 등록, 사용법. 화면은 늘 붙어 있고 보이는 것만 바뀐다(입력이 남는다). */
 export function App() {
   const [mode, setMode] = useState<Mode>("free");
   const [dict, setDict] = useState<Dict>(loadDict);
@@ -35,7 +36,7 @@ export function App() {
     <>
       <nav className="modebar">
         <button type="button" className="logo" title="노트패드로" onClick={() => setMode("free")}>
-          EzWriting4Dr
+          EasyTypewriter for Vincent
         </button>
         {MODES.filter(([m]) => m !== "help").map(([m, label]) => (
           <button key={m} type="button" className={m === mode ? "on" : ""} onClick={() => setMode(m)}>
@@ -58,7 +59,13 @@ export function App() {
         <Editor dict={dict} active={mode === "free"} onOpenDict={() => setMode("dict")} />
       </div>
       <div hidden={mode !== "dict"}>
-        <DictEditor dict={dict} onChange={setDict} />
+        <DictEditor
+          dict={dict}
+          onChange={(d) => {
+            setDict(d);
+            saveToRegistry(d);
+          }}
+        />
       </div>
       <div hidden={mode !== "help"}>
         <Help />

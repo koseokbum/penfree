@@ -55,6 +55,24 @@ describe("CBC 결과지 요약", () => {
   });
 });
 
+describe("ESR과 Corrected WBC", () => {
+  const CBC_LINE = "CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)";
+  const ESR = " ESR                            32               ▲      mm/h             0~15                         최종보고";
+  it("ESR은 CBC 다음 줄에 쓴다", () => {
+    expect(summarizeLabs(CBC + "\n" + ESR)).toBe(CBC_LINE + "\nESR 32↑");
+    expect(summarizeLabs(CBC + "\n" + ESR + "\n" + CHEM)).toBe(CBC_LINE + "\nESR 32↑\nElectrolytes: BUN/Cr 15.2/0.38↓ (eGFR 99), Na/K 150.0/4.2");
+  });
+  it("ESR만 있으면 null", () => {
+    expect(summarizeLabs(ESR)).toBeNull();
+  });
+  it("WBC Count가 비어 있으면 Corrected WBC를 쓰고, 값이 있으면 WBC Count를 쓴다", () => {
+    const row = "  ‥Corrected WBC Count          9.75                                                                  최종보고";
+    const blank = CBC.replace("14.86            ▲", "                  ").replace("   RBC Count", row + "\n   RBC Count");
+    expect(summarizeLabs(blank)).toBe("CBC: WBC 9.75-Hb 10.9↓-PLT 167K (ANC 12.14)");
+    expect(summarizeLabs(row + "\n" + CBC)).toBe(CBC_LINE);
+  });
+});
+
 // EMR에서 복사한 신기능·전해질 결과지(bun.txt, 숫자는 예시). Windows 줄바꿈(CRLF) 그대로.
 const CHEM = [
   "Urea Nitrogen                  15.2                    mg/dl",
@@ -86,8 +104,8 @@ const BLOOD = `Total Protein                  7.0                     g/dl
  Cl                             102.4                   mEq/L`;
 
 describe("일반화학 결과지 요약", () => {
-  const LINE = "Blood chemistry: TP/Alb 7.0/4.2, Glu 92, T.bil 0.54, AST/ALT 22/9, LDH 192, CPK 62, Amylase 95.0↑, BUN/Cr 9.2/0.71 (eGFR 81), Na/K/Cl 137.8/4.4/102.4";
-  it("일반화학 항목이 있으면 신기능·전해질까지 Blood chemistry 한 줄로 줄인다", () => {
+  const LINE = "LFT: TP/Alb 7.0/4.2, T.bil 0.54, AST/ALT 22/9\nElectrolytes: BUN/Cr 9.2/0.71 (eGFR 81), Na/K/Cl 137.8/4.4/102.4\nOthers: Glu 92, LDH 192, CPK 62, Amylase 95.0↑";
+  it("LFT, Electrolytes, Others로 나누어 줄인다", () => {
     expect(summarizeLabs(BLOOD)).toBe(LINE);
   });
   it("칸이 탭으로 나뉘어도, Windows 줄바꿈이어도 읽는다", () => {
@@ -96,15 +114,48 @@ describe("일반화학 결과지 요약", () => {
   });
   it("있는 항목만 쓴다. 짝의 한쪽만 있어도 쓴다", () => {
     const some = BLOOD.split("\n").filter((l) => /AST|Albumin|Urea|^ K /.test(l)).join("\n");
-    expect(summarizeLabs(some)).toBe("Blood chemistry: Alb 4.2, AST 22, BUN 9.2, K 4.4");
+    expect(summarizeLabs(some)).toBe("LFT: Alb 4.2, AST 22\nElectrolytes: BUN 9.2, K 4.4");
   });
-  it("CBC와 함께 붙여 넣으면 두 줄", () => {
+  it("CBC와 함께 붙여 넣으면 CBC가 먼저", () => {
     expect(summarizeLabs(CBC + "\n" + BLOOD)).toBe("CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)\n" + LINE);
   });
   it("항목이 하나뿐이거나 결과지가 아니면 null", () => {
     expect(summarizeLabs(" Glucose                        92                      mg/dl")).toBeNull();
     expect(summarizeLabs("AST 22, ALT 9로 정상")).toBeNull();
     expect(summarizeLabs("CK-MB                          1.2                     ng/ml\n Glucose                        92                      mg/dl")).toBeNull();
+  });
+});
+
+// 지질·무기질까지 든 일반화학 결과지(숫자는 예시). 정상범위 칸이 있다.
+const FULL = `Total Protein                  5.9              ▼      g/dl             6.4~8.3
+ Direct Bilirubin               1.20             ▲      mg/dl            <0.2
+ Total Bilirubin                2.40             ▲      mg/dl            0.2~1.2
+ Alkaline Phosphatase           133              ▲      IU/L             30~120
+ γ-GTP                          41                      U/L              0~55
+ Uric acid                      9.1              ▲      mg/dl            4.5~8.2
+ Na                             134.1            ▼      mEq/L            135~150
+ K                              4.0                     mEq/L            3.5~5.1
+ Phosphorus                     5.2              ▲      mg/dl            2.5~4.5
+ Calcium                        8.0              ▼      mg/dl            8.4~10.4
+ Magnesium                      2.1                     mg/dl            1.8~2.5
+ Total Cholesterol              110              ▼      mg/dl            120~220
+     ..LDL-C                    52.0                    mg/㎗
+ HDL-Cholesterol                30               ▼      mg/dl            35~80
+ LDL-Cholesterol                58                      mg/dl            <130
+ Triglycerides                  140                     mg/dl            30~150`;
+
+describe("LFT·Electrolytes·Lipid profile로 나누기", () => {
+  it("줄마다 정해진 순서로 쓰고, LDL은 계산값이 아니라 잰 값을 쓴다", () => {
+    expect(summarizeLabs(FULL)).toBe(
+      "LFT: TP 5.9↓, T.bil/D.bil 2.40↑/1.20↑, ALP 133↑, GGT 41\n" +
+        "Electrolytes: Na/K 134.1↓/4.0, Ca/P/Mg 8.0↓/5.2↑/2.1\n" +
+        "Lipid profile: TC 110↓, HDL 30↓, LDL 58, TG 140\n" +
+        "Others: UA 9.1↑",
+    );
+  });
+  it("잰 LDL이 없으면 계산값을 쓰고, 지질만 있으면 한 줄", () => {
+    const lipid = FULL.split("\n").filter((l) => /Total Chol|LDL-C |HDL|Trigly/.test(l)).join("\n");
+    expect(summarizeLabs(lipid)).toBe("Lipid profile: TC 110↓, HDL 30↓, LDL 52.0, TG 140");
   });
 });
 
@@ -134,5 +185,48 @@ describe("전해질·신기능 결과지 요약", () => {
     expect(summarizeLabs(" Na                             150.0                   mEq/L")).toBeNull();
     expect(summarizeLabs("K 4.2로 교정됨")).toBeNull();
     expect(summarizeLabs("LEV 500mg bid")).toBeNull();
+  });
+});
+
+// EMR에서 복사한 동맥혈 가스 결과지(숫자는 예시). 이상 표시 없이 나온다.
+const GAS = `Blood Gas Pannel (POCT)
+   ABGA-PH (POCT)               7.412                                    7.35~7.45
+   ABGA-PCo2 (POCT)             38.0                    mmHg             35.0~45.0
+   ABGA-PO2 (POCT)              120.5                   mmHg             83~108
+   ABGA-HCO3 (POCT)             23.15                   mmol/L           21~28
+   ABGA-Base Excess (POCT)      -2.6                                     -2~3
+   ABGA-O2 Content (POCT)       16.1                                     15~23
+   ABGA-O2 SAT (POCT)           99                                       92~98.5
+   ABGA-TCO2 (POCT)             24.3
+   Hemoglobin (POCT)            11.8                                     13.2~17.3`;
+
+describe("동맥혈 가스 결과지 요약", () => {
+  const LINE = "ABGA: pH 7.412, pCO2 38.0, pO2 120.5, HCO3 23.15, BE -2.6, SaO2 99%, Hb 11.8";
+  it("한 줄로 줄이고, 음수인 Base Excess도 읽는다", () => {
+    expect(summarizeLabs(GAS)).toBe(LINE);
+  });
+  it("칸이 탭으로 나뉘어도, Windows 줄바꿈이어도 읽는다", () => {
+    const tabbed = GAS.split("\n").map((l) => l.trim().replace(/\s{2,}/g, "\t")).join("\r\n");
+    expect(summarizeLabs(tabbed + "\r\n")).toBe(LINE + "\n");
+  });
+  it("결과지에 ▲▼가 있으면 옮긴다", () => {
+    const marked = GAS.replace("120.5                   mmHg", "120.5            ▲      mmHg").replace("99      ", "99  ▲  ");
+    expect(summarizeLabs(marked)).toBe("ABGA: pH 7.412, pCO2 38.0, pO2 120.5↑, HCO3 23.15, BE -2.6, SaO2 99%↑, Hb 11.8");
+  });
+  it("앞에 있어도 가스의 Hb·HCO3가 CBC·전해질에 섞이지 않는다", () => {
+    expect(summarizeLabs(GAS + "\n" + CBC + "\n" + CHEM)).toBe(
+      "CBC: WBC 14.86↑-Hb 10.9↓-PLT 167K (ANC 12.14)\nElectrolytes: BUN/Cr 15.2/0.38↓ (eGFR 99), Na/K 150.0/4.2\n" + LINE,
+    );
+  });
+  it("날짜와 시간이 있으면 pH 줄의 것을 앞에 붙이고, 보고 상태와 이름은 쓰지 않는다", () => {
+    const dated = GAS.split("\n")
+      .map((l) => l.padEnd(100) + `최종보고                    ${/ABGA/.test(l) ? "2026-01-02 23:05" : "2026-01-03 01:10"}  홍길동`)
+      .join("\n");
+    expect(summarizeLabs(dated)).toBe("2026-01-02, 23:05 " + LINE);
+    expect(summarizeLabs(dated.replace(/ {2,}/g, "\t"))).toBe("2026-01-02, 23:05 " + LINE);
+  });
+  it("pH나 pCO2가 없거나 결과지가 아니면 null", () => {
+    expect(summarizeLabs(GAS.split("\n").filter((l) => !l.includes("PCo2")).join("\n"))).toBeNull();
+    expect(summarizeLabs("ABGA pH 7.41로 정상")).toBeNull();
   });
 });

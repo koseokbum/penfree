@@ -324,11 +324,11 @@ const ENGLISH_WORDS = new Set(["per", "pre", "post", "and", "for", "not", "can",
 export function dictProblems(d: Dict): string[] {
   const out: string[] = [];
   const dup = (xs: string[]) => [...new Set(xs.filter((x, i) => x && xs.indexOf(x) !== i))];
-  for (const k of dup(d.abbrevs.map((a) => a.key))) out.push(`약어 "${k}"가 두 번 이상 있다. 위의 것이 쓰인다.`);
-  for (const k of dup(d.snippets.map((s) => s.name))) out.push(`간단 템플릿 ";${k}"가 두 번 이상 있다. 위의 것이 쓰인다.`);
+  for (const k of dup(d.abbrevs.map((a) => a.key))) out.push(`약어 "${k}"가 두 번 이상 있다. 먼저 등록한 것이 쓰인다.`);
+  for (const k of dup(d.snippets.map((s) => s.name))) out.push(`간단 템플릿 ";${k}"가 두 번 이상 있다. 먼저 등록한 것이 쓰인다.`);
   const loose = d.abbrevs.filter((a) => a.key && !a.exact).map((a) => a.key.toLowerCase());
   for (const k of dup(loose)) if (!dup(d.abbrevs.map((a) => a.key)).some((x) => x.toLowerCase() === k))
-    out.push(`약어 "${k}"가 대소문자만 다르게 두 번 이상 있다. 대소문자가 꼭 같은 것이 먼저, 그다음은 위의 것이 쓰인다.`);
+    out.push(`약어 "${k}"가 대소문자만 다르게 두 번 이상 있다. 대소문자가 꼭 같은 것이 먼저, 그다음은 먼저 등록한 것이 쓰인다.`);
   const words = d.abbrevs.filter((a) => a.key && !a.exact && ENGLISH_WORDS.has(a.key.toLowerCase())).map((a) => a.key);
   if (words.length) out.push(`${words.join(", ")}: 소문자로 쓰면 영어 낱말(예: per day)과 겹친다. 겹치는 게 싫으면 "대소문자 구분"을 켠다.`);
   if (d.abbrevs.some((a) => !a.key && a.text)) out.push("약어 칸이 빈 줄이 있다. 그 줄은 쓰이지 않는다.");
