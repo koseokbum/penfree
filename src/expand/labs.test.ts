@@ -73,7 +73,7 @@ describe("ESR과 Corrected WBC", () => {
   });
 });
 
-// EMR에서 복사한 신기능·전해질 결과지(bun.txt, 숫자는 예시). Windows 줄바꿈(CRLF) 그대로.
+// EMR에서 복사한 신기능·전해질 결과지(숫자는 예시). Windows 줄바꿈(CRLF) 그대로.
 const CHEM = [
   "Urea Nitrogen                  15.2                    mg/dl",
   " Creatinine                     0.38             ▼      mg/dl",

@@ -4,9 +4,11 @@ import { initRegistry } from "./dict/registry.ts";
 import { App } from "./ui/App.tsx";
 import { connectDesktop, isDesktop } from "./ui/desktop.ts";
 import { applyTheme, loadThemePref } from "./ui/theme.ts";
+import { watchZoom } from "./ui/zoom.ts";
 import "./ui/styles.css";
 
 void connectDesktop();
+watchZoom();
 // 첫 화면을 그리기 전에 테마를 정해 밝은 화면이 번쩍이지 않게 한다.
 applyTheme(loadThemePref());
 

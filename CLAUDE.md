@@ -51,5 +51,5 @@ cd src-tauri && cargo test --release --lib    # Rust 시험(registry.rs). --rele
 - **기록 본문은 파일이나 localStorage에 저장하지 않는다.** 환자 정보가 남지 않게 하려는 설계다. 저장하는 것은 사전과 화면 설정뿐이다.
 - **옛 이름 `penfree`가 남은 식별자는 바꾸지 않는다.** localStorage 키(`penfree.*`)와 Tauri `identifier`(`app.penfree.desktop`)를 바꾸면 사용자가 등록한 사전이 사라진다. 사전 JSON의 `snippets` 이름도 이미 내보낸 파일 때문에 그대로 둔다(화면에서는 "간단 템플릿"이라고 부른다).
 - **검사 요약은 결과지를 옮길 뿐 판단하지 않는다.** ↑↓는 결과지의 ▲▼(H/L)만 따르고 정상범위와 비교하지 않는다. 조건이 맞지 않으면 `null`을 돌려주어 원문이 그대로 붙게 한다.
-- 시험과 문서의 검사 결과는 지어낸 숫자와 이름을 쓴다. 저장소 맨 위의 추적하지 않는 `bun.txt`, `cbc.txt`는 검사 결과일 수 있으니 커밋하지 않는다.
+- 시험과 문서의 검사 결과는 지어낸 숫자와 이름을 쓴다. 실제 결과지를 담은 파일은 커밋하지 않는다.
 - `.bat`과 `.ahk`는 CRLF여야 한다(`.gitattributes`). Git Bash의 `sed -i`로 고치면 LF로 바뀔 수 있다.

@@ -78,6 +78,8 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 .dim { color: var(--dim); }
 
 /* ---- EasyTypewriter for Vincent: 화면 고르기, 노트패드, 예약어 등록 ---- */
+/* 화면을 확대·축소해도 맨 위 메뉴와 노트패드 위 띠는 원래 크기로 남긴다(zoom.ts가 --page-zoom을 적는다). */
+.modebar, .editor-bar { zoom: calc(1 / var(--page-zoom, 1)); }
 .modebar { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 10px 20px; background: var(--bar-grad); }
 .modebar button { background: transparent; color: #e6eefa; border-color: transparent; padding: 6px 14px; font-size: 1.05em; }
 .modebar button:hover { background: rgba(255, 255, 255, 0.15); border-color: transparent; }
@@ -173,6 +175,8 @@ textarea.note { padding-top: 38px; padding-bottom: 5em; } /* 아래 여백: 마�
 .guide section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px 14px; margin-bottom: 14px; }
 .guide h2 { font-size: 1.12em; margin: 2px 0 8px; color: var(--accent); }
 .guide p { margin: 6px 0; }
+/* 사용법 첫머리의 인사말. */
+.guide .preface { margin: 10px 0 14px; font-size: 1.05em; line-height: 1.75; }
 .guide ul { margin: 4px 0; padding-left: 20px; }
 .guide li { margin: 3px 0; }
 .guide table { border-collapse: collapse; margin: 8px 0; width: 100%; }
