@@ -174,6 +174,7 @@ textarea.note { padding-top: 38px; padding-bottom: 5em; } /* 아래 여백: 마�
 .guide .lead { color: var(--dim); margin: 0 0 18px; }
 .guide section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 18px 14px; margin-bottom: 14px; }
 .guide h2 { font-size: 1.12em; margin: 2px 0 8px; color: var(--accent); }
+.guide h3 { font-size: 1.02em; margin: 14px 0 4px; }
 .guide p { margin: 6px 0; }
 /* 사용법 첫머리의 인사말. */
 .guide .preface { margin: 10px 0 14px; font-size: 1.05em; line-height: 1.75; }

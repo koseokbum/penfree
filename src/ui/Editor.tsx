@@ -362,6 +362,9 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
 
   // 한글 조합 중에 누른 Tab. 조합이 끝난 뒤(compositionend 또는 잠시 뒤) 한 번만 처리한다.
   const pendingTab = useRef<"fwd" | "back" | null>(null);
+  // 조합 중에 Tab을 누른 때(ms). Windows 한글 입력기에서는 한 번 눌러도 조합을 끝내는 keydown과 진짜 Tab keydown이
+  // 잇따라 올 수 있다. 둘 다 처리하면 칸을 하나 건너뛰므로, 손을 떼기 전의 두 번째 것은 같은 누름으로 본다.
+  const composingTabAt = useRef<number | null>(null);
   const flushTab = () => {
     const p = pendingTab.current;
     if (!p) return;
@@ -451,6 +454,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
       if (e.key === "Tab" || (e.key === "Process" && e.code === "Tab")) {
         e.preventDefault();
         pendingTab.current = e.shiftKey ? "back" : "fwd";
+        composingTabAt.current = Date.now();
         window.setTimeout(flushTab, 30);
       }
       return;
@@ -505,7 +509,11 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
 
     if (e.key === "Tab") {
       e.preventDefault();
-      runTab(e.shiftKey);
+      // 손을 뗀 것(keyup)을 놓쳤더라도 다음 Tab까지 막지 않게 시간도 본다.
+      const same = composingTabAt.current !== null && !e.repeat && Date.now() - composingTabAt.current < 500;
+      composingTabAt.current = null;
+      if (same) flushTab(); // 아직 처리하지 않았으면 지금, 이미 했으면 아무 일도 하지 않는다
+      else runTab(e.shiftKey);
       return;
     }
 
@@ -690,7 +698,10 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
             byMouse.current = false;
             onKeyDown(e);
           }}
-          onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))}
+          onKeyUp={(e) => {
+            setCaps(e.getModifierState("CapsLock"));
+            if (e.code === "Tab") composingTabAt.current = null;
+          }}
           onCompositionStart={() => setLayout("ko")}
           onCompositionEnd={() => window.setTimeout(flushTab, 0)}
         />

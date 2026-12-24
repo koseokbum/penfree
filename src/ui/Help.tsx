@@ -103,15 +103,30 @@ export function Help() {
           <li>
             <b>단추로 불러오기:</b> 자주 쓰는 간단 템플릿 6개는 노트패드 위쪽의 단추에 올려 두고 마우스로 눌러 넣을 수 있습니다. 올리는 방법은 8번에 있습니다.
           </li>
-          <li>
-            <b>빈칸 채우기:</b> 틀을 넣으면 첫 번째 빈칸이 선택됩니다. 그대로 글을 쓰면 빈칸이 채워지고, <kbd>Tab</kbd>을 누르면 다음 빈칸으로 갑니다(
-            <kbd>Shift</kbd>+<kbd>Tab</kbd>은 이전 빈칸).
-          </li>
-          <li>
-            <b>정상 소견이 미리 든 칸:</b> <kbd>Tab</kbd>만 누르면 정상 소견이 그대로 들어가고 다음 칸으로 갑니다. 이상 소견이 있는 칸만 고쳐 쓰면 됩니다.
-          </li>
         </ul>
         <p className="note-line">처음에는 <code>;soap</code>, <code>;hpi</code>(현병력), <code>;sz</code>(발작 양상), <code>;nex</code>(신경학적 검사), <code>;coma</code>(혼수 환자의 신경학적 검사)가 들어 있습니다.</p>
+
+        <h3>Tab 키로 빈칸을 차례로 채우기</h3>
+        <p>
+          템플릿에서 <code>«주 호소»</code>처럼 <code>«»</code>로 묶인 곳이 채울 빈칸입니다. <b>내용 쓰기 → <kbd>Tab</kbd> → 내용 쓰기 → <kbd>Tab</kbd></b>을 되풀이하면
+          마우스 없이 끝까지 채울 수 있습니다.
+        </p>
+        <ul>
+          <li><b>시작:</b> 템플릿을 불러오면 첫 번째 빈칸이 이미 선택되어 있습니다. "항상 보임" 칸처럼 선택된 빈칸이 없으면, 맨 앞을 누르고 <kbd>Tab</kbd>을 치면 첫 번째 빈칸으로 갑니다.</li>
+          <li><b>쓰기:</b> 빈칸이 선택된 채 그대로 쓰면 <code>«»</code>와 안내 글이 지워지고 쓴 내용이 들어갑니다.</li>
+          <li><b>다음 빈칸:</b> <kbd>Tab</kbd>을 칩니다. 커서 뒤에 있는 가장 가까운 빈칸으로 갑니다.</li>
+          <li><b>이전 빈칸:</b> <kbd>Shift</kbd>+<kbd>Tab</kbd>을 칩니다. 이미 채운 곳은 빈칸이 아니므로 지나갑니다.</li>
+          <li>
+            <b>정상 소견이 미리 든 칸</b>(<code>«=intact»</code>): <kbd>Tab</kbd>만 치면 <code>intact</code>가 그대로 들어가고 다음 빈칸으로 갑니다. 이상 소견이 있는 칸만 고쳐 쓰면
+            됩니다.
+          </li>
+          <li>
+            <b>약어로 끝났을 때:</b> <code>LEV</code>를 쓰고 바로 <kbd>Tab</kbd>을 치면 먼저 <code>levetiracetam</code>으로 바뀝니다. <kbd>Tab</kbd>을 한 번 더 치면 다음 빈칸으로 갑니다.
+          </li>
+        </ul>
+        <p className="note-line">
+          건너뛴 빈칸은 <code>«»</code>가 글에 그대로 남습니다. EMR에 붙여 넣기 전에 남은 것이 없는지 확인하세요.
+        </p>
       </section>
 
       <section>

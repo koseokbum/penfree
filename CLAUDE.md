@@ -44,7 +44,7 @@ cd src-tauri && cargo test --release --lib    # Rust 시험(registry.rs). --rele
 
 **한글 자판 전환.** 웹 페이지는 Windows의 한/영 상태를 바꿀 수 없다. 날짜·기간을 풀면 `Editor.tsx`가 창 제목을 잠깐 `<앱 이름> ⟦ko:번호⟧`로 바꾸고, `ui/desktop.ts`가 이를 Tauri 창 제목에 옮기며, `windows/penfree-ime.ahk`가 제목을 보고 자판을 한글로 돌린다. 앱 이름이나 실행 파일 이름을 바꾸면 이 스크립트의 정규식과 `ahk_exe`도 함께 고친다.
 
-**사용법.** `Help.tsx`가 유일한 원본이고, `markdown.ts`가 그려진 화면을 Markdown으로 바꿔 내려받게 한다. `markdown.ts`가 아는 태그(h1·h2, p, ul·li, table, b, code, kbd, br)만 쓴다. 기능을 바꾸면 `Help.tsx`도 고친다.
+**사용법.** `Help.tsx`가 유일한 원본이고, `markdown.ts`가 그려진 화면을 Markdown으로 바꿔 내려받게 한다. `markdown.ts`가 아는 태그(h1~h3, p, ul·li, table, b, code, kbd, br)만 쓴다. 기능을 바꾸면 `Help.tsx`도 고친다.
 
 ## 지켜야 할 것
 
