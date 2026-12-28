@@ -220,6 +220,7 @@ export function Help() {
             </tr>
           </thead>
           <tbody>
+            <tr><td><kbd>Alt</kbd>+<kbd>H</kbd></td><td>사용법이나 예약어 등록을 보다가 첫 화면(노트패드)으로 돌아옵니다. 쓰던 글은 그대로 있습니다.</td></tr>
             <tr><td><kbd>Backspace</kbd> (바뀐 직후)</td><td>자동으로 바뀐 날짜·약어·검사 요약을 원래대로 되돌립니다.</td></tr>
             <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>방금 한 일을 취소합니다.</td></tr>
             <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></td><td>커서가 있는 줄을 통째로 지웁니다.</td></tr>

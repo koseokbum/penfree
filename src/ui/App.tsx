@@ -33,11 +33,21 @@ export function App() {
     applyTheme(theme);
     saveThemePref(theme);
   }, [theme]);
+  // Alt+H: 어느 화면에서든 첫 화면(노트패드)으로. 한글 상태여도 같은 자리 키(code)로 본다.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== "KeyH") return;
+      e.preventDefault();
+      setMode("free");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <>
       <nav className="modebar">
-        <button type="button" className="logo" title="노트패드로" onClick={() => setMode("free")}>
+        <button type="button" className="logo" title="노트패드로 (Alt+H)" onClick={() => setMode("free")}>
           EasyTypewriter for Vincent
         </button>
         {MODES.filter(([m]) => m !== "help").map(([m, label]) => (
