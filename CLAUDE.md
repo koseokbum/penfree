@@ -31,6 +31,7 @@ cd src-tauri && cargo test --release --lib    # Rust 시험(registry.rs). --rele
 **`src/expand/` — 화면과 떼어 놓은 순수 함수.** 규칙은 여기에 두고 시험한다.
 - `engine.ts`: 커서 앞 토큰을 보고 확장을 `Edit`(바꿀 범위, 넣을 글, 선택할 범위, 원래 글자)로 돌려준다. 사전 타입 `Dict`도 여기 있다. 한글 상태로 친 글자도 같은 자판 자리의 영문으로 읽는다(`ui/hangul.ts`).
 - `labs.ts`: 결과지 줄을 `NAMES`(이름 정규식 → 키)로 읽고 줄마다 요약을 만든다. 새 항목은 `NAMES`와 해당 줄의 묶음(`LFT`, `OTHERS` 등)에 함께 더한다.
+- `reports.ts`: `[검사일시:…]`가 있는 CT·MRI 소견서를 날짜·검사명과 소견 목록으로 줄인다. 붙여 넣을 때 `labs.ts`보다 먼저 본다.
 
 **`src/ui/Editor.tsx` — 노트패드.** `engine.ts`의 `Edit`을 `apply()`가 `document.execCommand`로 넣는다. React state를 직접 바꾸면 브라우저의 Ctrl+Z 기록이 끊기므로 이 길을 지킨다. 마지막 `Edit`은 `last`에 두어 바로 Backspace로 되돌린다.
 - 영문 입력은 `onKeyDown`에서 막고 푼다. 한글 조합 중에는 바로 바꾸지 않고, 조합이 끝나 글자가 들어간 뒤 `onChange`(Tab은 `pendingTab`)에서 푼다. 입력 규칙을 고치면 두 길을 모두 본다.

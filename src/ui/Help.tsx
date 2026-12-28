@@ -144,7 +144,7 @@ export function Help() {
       </section>
 
       <section>
-        <h2>5. 검사 결과지를 붙여 넣으면 한 줄로 정리</h2>
+        <h2>5. 검사 결과지와 소견서를 붙여 넣으면 짧게 정리</h2>
         <p>EMR의 검사 결과 화면에서 결과를 복사해 노트패드에 붙여 넣으면(<kbd>Ctrl</kbd>+<kbd>V</kbd>) 자동으로 한 줄 요약이 됩니다.</p>
         <table>
           <thead>
@@ -166,11 +166,20 @@ export function Help() {
               </td>
             </tr>
             <tr><td>동맥혈 가스(ABGA)</td><td><code>2026-01-02, 23:05 ABGA: pH 7.412, pCO2 38.0, pO2 120.5, …</code> (날짜와 시간은 결과지에 있을 때만)</td></tr>
+            <tr>
+              <td>CT·MRI 등의 소견서(<code>[검사일시:…]</code>가 있는 것)</td>
+              <td>
+                <code>2026-01-02 CT Abdomen (enhance)</code><br />
+                <code>- Hepatic cyst in S6</code><br />
+                <code>- Mild ascites</code>
+              </td>
+            </tr>
           </tbody>
         </table>
         <ul>
           <li>↑↓는 결과지의 ▲▼ 표시를 그대로 옮긴 것입니다. 앱이 정상 범위를 따로 판단하지 않습니다.</li>
           <li>원문 그대로 붙이고 싶으면 붙여 넣은 직후 <kbd>Backspace</kbd>를 누르세요.</li>
+          <li>소견서는 소견 글을 고치지 않고 그대로 옮깁니다. 결론과 권고는 내용이 있을 때만 <code>Conclusion:</code>, <code>Recommendation:</code>을 붙여 적습니다. 장소와 이름은 뺍니다.</li>
           <li>정리된 숫자는 EMR에 옮기기 전에 원래 결과와 한 번 확인하세요.</li>
         </ul>
       </section>

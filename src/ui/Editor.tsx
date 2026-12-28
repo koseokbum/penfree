@@ -18,6 +18,7 @@ import {
 import { today } from "../expand/dates.ts";
 import { detectLayout } from "../expand/ime.ts";
 import { summarizeLabs } from "../expand/labs.ts";
+import { summarizeReports } from "../expand/reports.ts";
 import type { Layout } from "../expand/ime.ts";
 import { PINNED_LABELS, PINNED_SLOTS, pinnedOf, quickOf } from "../dict/store.ts";
 import { copyText } from "./copy.ts";
@@ -848,9 +849,9 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
                 return;
               }
             }
-            // EMR에서 복사한 CBC·전해질·일반화학 결과지는 한 줄 요약으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
+            // EMR에서 복사한 CBC·전해질·일반화학 결과지는 한 줄 요약으로, CT·MRI 소견서는 날짜·검사명과 소견으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
             const pasted = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
-            const summary = summarizeLabs(pasted);
+            const summary = summarizeReports(pasted) ?? summarizeLabs(pasted);
             if (!summary) return;
             e.preventDefault();
             const ta = e.currentTarget;
