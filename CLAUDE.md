@@ -34,7 +34,8 @@ cd src-tauri && cargo test --release --lib    # Rust 시험(registry.rs). --rele
 
 **`src/ui/Editor.tsx` — 노트패드.** `engine.ts`의 `Edit`을 `apply()`가 `document.execCommand`로 넣는다. React state를 직접 바꾸면 브라우저의 Ctrl+Z 기록이 끊기므로 이 길을 지킨다. 마지막 `Edit`은 `last`에 두어 바로 Backspace로 되돌린다.
 - 영문 입력은 `onKeyDown`에서 막고 푼다. 한글 조합 중에는 바로 바꾸지 않고, 조합이 끝나 글자가 들어간 뒤 `onChange`(Tab은 `pendingTab`)에서 푼다. 입력 규칙을 고치면 두 길을 모두 본다.
-- 칸은 1~3번(닫을 수 있음)과 "항상 보임" 4·5번(`dict.pinned`의 템플릿이 미리 들어 있음)이다. 닫은 칸도 감추기만 하므로 글이 남아 있다. 감춘 textarea에는 포커스가 가지 않아 `execCommand`를 쓰면 다른 칸이 바뀐다.
+- 칸은 1~3번(닫을 수 있음)과 "항상 보임" 4번(왼쪽)·5번(오른쪽)(`dict.pinned`의 템플릿이 미리 들어 있음)이다. 4·5번은 쪽마다 탭이 둘이고 탭마다 textarea가 따로 있다. `dict.pinned`의 순서는 왼쪽1, 오른쪽1, 왼쪽2, 오른쪽2다(탭이 없던 때의 두 개짜리가 그대로 읽히게). 닫은 칸과 고르지 않은 탭도 감추기만 하므로 글이 남아 있다. 감춘 textarea에는 포커스가 가지 않아 `execCommand`를 쓰면 다른 칸이 바뀐다.
+- 열 블록(Alt+끌기, Alt+Shift+방향키)은 textarea의 선택이 아니다. `caret.ts`의 `measureRows()`로 잰 줄 위에 네모를 겹쳐 그리고, 범위 계산은 `expand/block.ts`가 한다. 지우기·붙여 넣기는 `Edit` 하나로 합쳐 `apply()`로 넣는다.
 
 **사전 저장.** `App.tsx`가 `dict` state를 갖고 바뀔 때마다 localStorage에 쓴다(`dict/store.ts`). localStorage가 원본이다.
 - 데스크톱 판은 `dict/registry.ts` → `src-tauri/src/registry.rs`로 `문서\EasyTypewriter\abbr-registry\my-dict.json`에도 쓰고, 그날 처음 고치기 직전의 것을 `backups\`에 10개까지 남긴다.

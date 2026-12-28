@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { Dict } from "../expand/engine.ts";
 import { saveToRegistry } from "../dict/registry.ts";
 import { loadDict, saveDict } from "../dict/store.ts";
+import { Calc } from "./Calc.tsx";
+import { DateCalc } from "./DateCalc.tsx";
 import { DictEditor } from "./DictEditor.tsx";
 import { Editor } from "./Editor.tsx";
 import { Help } from "./Help.tsx";
@@ -43,6 +45,8 @@ export function App() {
             {label}
           </button>
         ))}
+        <DateCalc />
+        <Calc />
         <span className="theme" role="group" aria-label="화면 밝기">
           {THEMES.map(([t, label]) => (
             <button key={t} type="button" className={t === theme ? "on" : ""} aria-pressed={t === theme} onClick={() => setTheme(t)}>

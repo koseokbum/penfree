@@ -9,8 +9,14 @@ export const STORE_KEY = "penfree.dict.v1";
 /** 노트패드 위 띠에 두는 간단 템플릿 단추의 수. */
 export const QUICK_SLOTS = 6;
 
-/** 노트패드 아래 "항상 보임" 칸의 수(왼쪽, 오른쪽). */
-export const PINNED_SLOTS = 2;
+/**
+ * 노트패드 아래 "항상 보임" 자리. 왼쪽과 오른쪽에 탭이 둘씩 있다.
+ * 저장 순서는 1번 탭의 왼쪽·오른쪽 다음에 2번 탭의 왼쪽·오른쪽이다. 탭이 없던 때의 [왼쪽, 오른쪽]이 1번 탭으로 그대로 읽힌다.
+ */
+export const PINNED_LABELS = ["왼쪽1번", "오른쪽1번", "왼쪽2번", "오른쪽2번"];
+export const PINNED_SLOTS = PINNED_LABELS.length;
+/** 고르는 단추를 늘어놓는 순서: 왼쪽1, 왼쪽2, 오른쪽1, 오른쪽2. */
+export const PINNED_ORDER = [0, 2, 1, 3];
 
 /** 간단 템플릿 단추에 올린 간단 템플릿 이름을 칸 수만큼 돌려준다. 빈 칸은 "". */
 export function quickOf(d: Dict): string[] {
@@ -27,12 +33,12 @@ function toggleSlot(cur: string[], n: number, name: string): string[] {
   return cur.map((x, i) => (i === n ? (off ? "" : name) : x === name ? "" : x));
 }
 
-/** "항상 보임" 칸에 띄울 간단 템플릿 이름을 [왼쪽, 오른쪽]으로 돌려준다. 빈 칸은 "". */
+/** "항상 보임" 칸에 띄울 간단 템플릿 이름을 PINNED_LABELS 순서로 돌려준다. 빈 칸은 "". */
 export function pinnedOf(d: Dict): string[] {
   return Array.from({ length: PINNED_SLOTS }, (_, i) => d.pinned?.[i] ?? "");
 }
 
-/** "항상 보임" n번 칸(0 왼쪽, 1 오른쪽)에 name을 띄우거나 내린다. 규칙은 toggleQuick과 같다. */
+/** "항상 보임" n번 자리(PINNED_LABELS 순서)에 name을 띄우거나 내린다. 규칙은 toggleQuick과 같다. */
 export function togglePinned(d: Dict, n: number, name: string): Dict {
   return { ...d, pinned: toggleSlot(pinnedOf(d), n, name) };
 }

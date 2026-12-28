@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { ClipboardEvent as ReactClipboardEvent, CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Dict, Edit } from "../expand/engine.ts";
 import {
   TRIGGERS,
@@ -19,9 +19,11 @@ import { today } from "../expand/dates.ts";
 import { detectLayout } from "../expand/ime.ts";
 import { summarizeLabs } from "../expand/labs.ts";
 import type { Layout } from "../expand/ime.ts";
-import { PINNED_SLOTS, pinnedOf, quickOf } from "../dict/store.ts";
+import { PINNED_LABELS, PINNED_SLOTS, pinnedOf, quickOf } from "../dict/store.ts";
 import { copyText } from "./copy.ts";
-import { keepCaretVisible } from "./caret.ts";
+import { keepCaretVisible, measureRows } from "./caret.ts";
+import type { Corner, Dir, Row, Seg } from "../expand/block.ts";
+import { blockSegs, blockText, cornerAt, moveCorner, nearest, pasteLines, replaceBlock } from "../expand/block.ts";
 
 const AUTO_COPY_KEY = "penfree.autocopy"; // 저장 키는 앱 이름을 바꾸기 전 그대로 둔다(설정이 사라지지 않게)
 /** 창 제목에 쓰는 앱 이름. windows/penfree-ime.ahk가 이 이름 뒤의 ⟦ko:번호⟧ 신호를 본다. */
@@ -36,11 +38,19 @@ const QUOTES = new Set(["'", '"']);
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 /** 노트패드 칸 수. EMR 경과기록의 세 칸에 맞춘다. */
 const PADS = 3;
-/** 아래 "항상 보임" 칸(4·5번)까지 더한 수. 쓰는 법은 위 칸과 같고, 고른 간단 템플릿이 미리 들어 있는 것만 다르다. */
+/** 아래 "항상 보임"의 두 쪽(왼쪽 4번, 오른쪽 5번). 쪽마다 탭이 둘이고, 탭마다 칸이 하나씩 있다(보이는 것은 쪽마다 하나). */
+const SIDES = 2;
+/** "항상 보임" 칸 i(PADS부터)의 쪽(0 왼쪽, 1 오른쪽)과 탭(0, 1). 순서는 PINNED_LABELS와 같다. */
+const sideOf = (i: number) => (i - PADS) % SIDES;
+const tabOf = (i: number) => Math.floor((i - PADS) / SIDES);
+/** 화면에 보이는 칸 번호와, 복사 표시 등에 쓰는 이름. */
+const padNo = (i: number) => (i < PADS ? i : PADS + sideOf(i)) + 1;
+const padName = (i: number) => (i < PADS ? `${i + 1}번 칸` : `${padNo(i)}번 칸(${PINNED_LABELS[i - PADS]})`);
+/** "항상 보임" 칸(탭마다 하나)까지 더한 수. 쓰는 법은 위 칸과 같고, 고른 간단 템플릿이 미리 들어 있는 것만 다르다. */
 const TOTAL = PADS + PINNED_SLOTS;
 /** 새 칸들의 처음 글. */
 const initialTexts = (): string[] => Array(TOTAL).fill("");
-/** "항상 보임" 칸에 미리 넣을 본문 [왼쪽, 오른쪽]. 고른 것이 없으면 "". */
+/** "항상 보임" 칸에 미리 넣을 본문(PINNED_LABELS 순서). 고른 것이 없으면 "". */
 const pinnedBodies = (dict: Dict): string[] =>
   pinnedOf(dict).map((name) => {
     const sn = name ? dict.snippets.find((x) => x.name === name) : undefined;
@@ -51,6 +61,19 @@ const PAD_MIN = 80;
 const PAD_HEIGHTS_KEY = "penfree.padheights";
 /** 닫아 둔 칸의 번호(0부터)를 기억하는 저장 키. */
 const PADS_CLOSED_KEY = "penfree.padsclosed";
+
+/** 열 블록. 네모의 두 모서리(a에서 시작해 h까지)와, 잴 때의 본문·줄·창 크기. */
+interface Block {
+  pad: number;
+  text: string;
+  rows: Row[];
+  space: number;
+  a: Corner;
+  h: Corner;
+  width: number;
+  height: number;
+}
+const ARROWS: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 
 /** 저장해 둔 닫힌 칸을 읽는다. 읽을 수 없거나 모두 닫혀 있으면 다 연다. */
 function loadOpen(): boolean[] {
@@ -85,7 +108,7 @@ function isEmptyPair(a: string | undefined, b: string | undefined): boolean {
 /**
  * 노트패드. 메모장처럼 쓰고, 단어 경계에서 날짜·약어를, Tab에서 간단 템플릿을 푼다.
  * 칸이 세 개다(EMR 경과기록의 세 칸). 쓰지 않는 칸은 닫아 둘 수 있고, 번호는 그대로다. 칸마다 따로 복사한다. 확장·후보·간단 템플릿 단추는 지금 쓰는 칸에서 움직인다.
- * 아래 4·5번 칸("항상 보임")은 예약어 등록에서 고른 간단 템플릿이 미리 들어 있고, 나머지는 위 칸과 똑같이 쓴다. 고쳐 써도 사전은 바뀌지 않는다.
+ * 아래 4·5번 칸("항상 보임", 쪽마다 탭 둘)은 예약어 등록에서 고른 간단 템플릿이 미리 들어 있고, 나머지는 위 칸과 똑같이 쓴다. 고쳐 써도 사전은 바뀌지 않는다.
  * 본문은 이 화면의 state에만 있다. 저장하지 않는다.
  */
 export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boolean; onOpenDict: () => void }) {
@@ -102,8 +125,10 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     setTexts((prev) => prev.map((x, j) => (j === i ? v : x)));
     setTyped({ pad: i, text: v });
   };
-  /** 4·5번 칸은 닫지 않으므로 늘 열려 있다. */
-  const isOpen = (i: number) => i >= PADS || open[i];
+  /** "항상 보임"의 쪽마다 지금 보이는 탭. */
+  const [pinTab, setPinTab] = useState<number[]>(() => Array(SIDES).fill(0));
+  /** 화면에 보이는 칸인가. 4·5번은 닫지 않지만, 고르지 않은 탭의 칸은 감춘다. */
+  const isOpen = (i: number) => (i < PADS ? open[i] : pinTab[sideOf(i)] === tabOf(i));
   // "항상 보임" 칸에 마지막으로 넣은 본문. 칸의 글이 이것과 같으면 아직 손대지 않은 것이다.
   const [filled, setFilled] = useState<string[]>(() => Array(PINNED_SLOTS).fill(""));
   // 고른 간단 템플릿이나 그 본문이 바뀌면 다시 채운다. 이미 고쳐 쓴 칸은 덮지 않는다("처음 내용으로"나 새로 쓰기로 채운다).
@@ -143,7 +168,16 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     if (reopened.current === null) return;
     pads.current[reopened.current]?.focus();
     reopened.current = null;
-  }, [open]);
+  }, [open, pinTab]);
+  /** "항상 보임" 칸 i의 탭을 앞에 내고 커서를 옮긴다. 다른 탭에 쓴 글은 그대로 남는다. */
+  const showTab = (i: number) => {
+    if (isOpen(i)) {
+      pads.current[i]?.focus();
+      return;
+    }
+    reopened.current = i;
+    setPinTab(pinTab.map((t, s) => (s === sideOf(i) ? tabOf(i) : t)));
+  };
   /** i번 칸을 닫거나 연다. 남은 칸이 화면을 고르게 채우도록 칸 높이는 처음으로 돌린다. */
   const togglePad = (i: number) => {
     if (open[i]) {
@@ -228,7 +262,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
       if (!document.hasFocus()) return;
       navigator.clipboard.writeText(typed.text).then(
         () => {
-          setCopiedAt(`${typed.pad + 1}번 칸 ${new Date().toTimeString().slice(0, 8)}`);
+          setCopiedAt(`${padName(typed.pad)} ${new Date().toTimeString().slice(0, 8)}`);
           setCopyFailed(false);
         },
         () => setCopyFailed(true),
@@ -240,8 +274,10 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
   /** i번 칸(0부터)의 본문을 클립보드에 넣는다. 빈 칸이면 클립보드도 비운다(앞 칸의 글이 잘못 붙지 않게). */
   const copyPad = async (i: number) => {
     const v = pads.current[i]?.value ?? "";
+    // 방금 다른 칸을 고쳤어도, 기다리던 자동 복사가 직접 복사한 글을 덮지 않게 한다.
+    setTyped(null);
     await copyText(v);
-    setCopiedAt(`${i + 1}번 칸${v.trim() ? "" : "(빈 칸)"} ${new Date().toTimeString().slice(0, 8)}`);
+    setCopiedAt(`${padName(i)}${v.trim() ? "" : "(빈 칸)"} ${new Date().toTimeString().slice(0, 8)}`);
     setCopyFailed(false);
   };
   // Ctrl+Alt+1~5(macOS는 Cmd+Option+1~5): 그 번호 칸 복사. 커서가 어디에 있어도 받게 창 전체에서 듣는다.
@@ -251,8 +287,10 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     const onKey = (e: KeyboardEvent) => {
       const m = /^Digit([1-9])$/.exec(e.code);
       if (!m || !(e.ctrlKey || e.metaKey) || e.shiftKey) return;
-      const n = Number(m[1]) - 1;
-      if (n >= TOTAL) return;
+      const no = Number(m[1]) - 1;
+      if (no >= PADS + SIDES) return;
+      // 4·5번은 지금 보이는 탭의 칸이다.
+      const n = no < PADS ? no : no + pinTab[no - PADS] * SIDES;
       e.preventDefault();
       // 닫힌 칸은 복사하지 않는다(보이지 않는 글이나 빈 칸이 클립보드를 덮지 않게).
       if (isOpen(n)) void copyPad(n);
@@ -260,7 +298,69 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, open]);
+  }, [active, open, pinTab]);
+
+  // 열 블록(Alt+끌기, Alt+Shift+방향키). textarea의 선택으로는 나타낼 수 없어 따로 갖고, 칸 위에 네모를 겹쳐 그린다.
+  // 진짜 커서는 움직이는 모서리에 두고, 글이 바뀌면 블록은 저절로 풀린다(blk).
+  const [block, setBlockState] = useState<Block | null>(null);
+  const blockRef = useRef<Block | null>(null);
+  const [blockScroll, setBlockScroll] = useState(0);
+  const setBlock = (b: Block | null) => {
+    blockRef.current = b;
+    setBlockState(b);
+  };
+  const blk = block && texts[block.pad] === block.text ? block : null;
+  /** 지금 잡힌 블록과 줄마다 고른 범위. 잡힌 것이 없거나 그 뒤에 글이 바뀌었으면 null. */
+  const liveBlock = (ta: HTMLTextAreaElement): { b: Block; segs: Seg[] } | null => {
+    const b = blockRef.current;
+    if (!b || pads.current[b.pad] !== ta || ta.value !== b.text) return null;
+    return { b, segs: blockSegs(b.rows, b.a, b.h) };
+  };
+  const startBlock = (i: number, ta: HTMLTextAreaElement): Omit<Block, "a" | "h"> => {
+    setBlockScroll(ta.scrollTop);
+    return { pad: i, text: ta.value, ...measureRows(ta), width: ta.clientWidth, height: ta.clientHeight };
+  };
+  /** 블록을 잡고, 진짜 커서를 움직이는 모서리에 둔다. */
+  const showBlock = (ta: HTMLTextAreaElement, b: Block) => {
+    setBlock(b);
+    const p = nearest(b.rows[b.h.row], b.h.x);
+    ta.setSelectionRange(p, p);
+    setCaret(p);
+  };
+  useEffect(() => {
+    const clear = () => setBlock(null); // 너비가 바뀌면 줄이 다시 접혀 잰 자리가 맞지 않는다
+    window.addEventListener("resize", clear);
+    return () => window.removeEventListener("resize", clear);
+  }, []);
+  /** Alt를 누른 채 끌기: 열 블록. */
+  const dragBlock = (i: number, ta: HTMLTextAreaElement, x0: number, y0: number) => {
+    ta.focus();
+    const base = startBlock(i, ta);
+    const at = (cx: number, cy: number): Corner => {
+      const r = ta.getBoundingClientRect();
+      const y = cy - r.top - ta.clientTop + ta.scrollTop;
+      const below = base.rows.findIndex((w) => w.top > y);
+      const x = cx - r.left - ta.clientLeft;
+      return { row: below === -1 ? base.rows.length - 1 : Math.max(0, below - 1), x: Math.max(base.rows[0].stops[0].x, Math.min(base.width, x)) };
+    };
+    const a = at(x0, y0);
+    showBlock(ta, { ...base, a, h: a });
+    const move = (e: MouseEvent) => {
+      const r = ta.getBoundingClientRect();
+      if (e.clientY > r.bottom) ta.scrollTop += 16;
+      else if (e.clientY < r.top) ta.scrollTop -= 16;
+      if (ta.value === base.text) showBlock(ta, { ...base, a, h: at(e.clientX, e.clientY) });
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", up);
+      // 끌지 않고 누르기만 했으면 커서만 옮긴 것이다.
+      const b = blockRef.current;
+      if (b && b.a.row === b.h.row && Math.abs(b.a.x - b.h.x) < 3) setBlock(null);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", up);
+  };
 
   const { token, start } = tokenBefore(text, caret);
   const cands = useMemo(() => candidates(token, dict), [token, dict]);
@@ -408,7 +508,10 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     const ta = pads.current[i];
     if (!ta) return;
     const body = pinnedBodies(dict)[i - PADS];
-    if (ta.value !== body) {
+    if (!isOpen(i)) {
+      // 감춘 탭에는 커서를 둘 수 없어 execCommand가 다른 칸을 바꾼다. 값을 직접 넣는다.
+      if (ta.value !== body) setPadText(i, body);
+    } else if (ta.value !== body) {
       ta.focus();
       ta.select();
       const ok = body ? document.execCommand("insertText", false, body) : document.execCommand("delete");
@@ -451,6 +554,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     // 한글을 조합하는 동안에는 바로 바꾸지 않는다. 스페이스·Enter·구두점은 조합이 끝나고
     // 글자가 들어간 뒤(onChange)에 풀고, Tab은 여기서 막아 두었다가 조합이 끝나면 처리한다.
     if (ne.isComposing || e.keyCode === 229) {
+      setBlock(null);
       if (e.key === "Tab" || (e.key === "Process" && e.code === "Tab")) {
         e.preventDefault();
         pendingTab.current = e.shiftKey ? "back" : "fwd";
@@ -466,6 +570,34 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     const mod = e.ctrlKey || e.metaKey;
     const prev = last.current;
     last.current = null;
+
+    // Alt+Shift+방향키: 열 블록을 잡거나 넓힌다.
+    const dir = ARROWS[e.key];
+    if (e.altKey && e.shiftKey && !mod && dir) {
+      e.preventDefault();
+      let b = liveBlock(ta)?.b;
+      if (!b) {
+        const base = startBlock(cur, ta);
+        const back = ta.selectionDirection === "backward";
+        b = { ...base, a: cornerAt(base.rows, back ? en : s), h: cornerAt(base.rows, back ? s : en) };
+      }
+      showBlock(ta, { ...b, h: moveCorner(b.rows, b.h, dir, b.space, b.width) });
+      return;
+    }
+    const live = liveBlock(ta);
+    if (live) {
+      // 보조 키만 누른 것과 복사·잘라내기·붙여 넣기(onCopy·onCut·onPaste가 받는다)는 블록을 그대로 둔다.
+      if (["Alt", "Shift", "Control", "Meta"].includes(e.key)) return;
+      if (mod && !e.altKey && !e.shiftKey && ["KeyC", "KeyX", "KeyV"].includes(e.code)) return;
+      setBlock(null);
+      if (e.key === "Escape") return;
+      if ((e.key === "Backspace" || e.key === "Delete") && !mod && !e.altKey) {
+        e.preventDefault();
+        if (live.segs.some(([f, t]) => t > f)) apply(replaceBlock(ta.value, live.segs));
+        return;
+      }
+      // 나머지 키는 블록을 풀고 보통 때처럼 한다.
+    }
 
     if (mod && e.key === "Enter") {
       e.preventDefault();
@@ -588,13 +720,38 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
     }
   };
 
+  /** 열 블록을 클립보드에 넣는다. 잡힌 글자가 없으면 false(보통 복사에 맡긴다). */
+  const copyBlock = (e: ReactClipboardEvent<HTMLTextAreaElement>, cut: boolean) => {
+    const live = liveBlock(e.currentTarget);
+    if (!live || !live.segs.some(([f, t]) => t > f)) return;
+    e.preventDefault();
+    e.clipboardData.setData("text/plain", blockText(live.b.text, live.segs));
+    if (cut) {
+      setBlock(null);
+      apply(replaceBlock(live.b.text, live.segs));
+    }
+    // 자동 복사가 1초 뒤 칸 전체로 클립보드를 덮지 않게 한다.
+    setTyped(null);
+  };
+
+  /** 열 블록의 네모. 줄마다 하나씩 그린다. 잡힌 글자가 없는 줄에는 가는 막대로 자리만 보인다. */
+  const renderBlock = (b: Block) => (
+    <div className="block-layer" aria-hidden="true" style={{ width: b.width, height: b.height }}>
+      {blockSegs(b.rows, b.a, b.h).map(([f, t], n) => {
+        const row = b.rows[Math.min(b.a.row, b.h.row) + n];
+        const xOf = (p: number) => row.stops.find((s) => s.pos === p)!.x;
+        return <span key={n} style={{ top: row.top - blockScroll, left: xOf(f), width: Math.max(2, xOf(t) - xOf(f)), height: row.height }} />;
+      })}
+    </div>
+  );
+
   /** 칸 하나(번호, 복사·닫기 단추, 한/영 표시, 입력 창). 위 세 칸과 아래 "항상 보임" 칸이 함께 쓴다. */
   const renderPad = (i: number) => {
     const pinned = i >= PADS;
     const pinName = pinned ? pinnedOf(dict)[i - PADS] : "";
     return (
         <div className={i === cur ? "note-wrap cur" : "note-wrap"} hidden={!isOpen(i)}>
-        <span className="pad-no" title={`${i + 1}번 칸`}>{i + 1}</span>
+        <span className="pad-no" title={padName(i)}>{padNo(i)}</span>
         <div className="pad-tools">
         {pinned && !pinName && (
           <button type="button" title="예약어 등록의 간단 템플릿 줄에서 이 칸에 늘 띄울 것을 고른다." onClick={onOpenDict}>
@@ -613,11 +770,11 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
         )}
         <button
           type="button"
-          title={`${i + 1}번 칸의 글을 클립보드에 복사한다. EMR의 그 칸에서 Ctrl+V로 붙인다.`}
+          title={`${padName(i)}의 글을 클립보드에 복사한다. EMR의 그 칸에서 Ctrl+V로 붙인다.`}
           onMouseDown={(ev) => ev.preventDefault()}
           onClick={() => void copyPad(i)}
         >
-          복사 <kbd>Ctrl+Alt+{i + 1}</kbd>
+          복사 <kbd>Ctrl+Alt+{padNo(i)}</kbd>
         </button>
         {!pinned && openCount > 1 && (
           <button
@@ -631,7 +788,6 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
           </button>
         )}
         </div>
-        {pinned && pinName && <span className="pin-name">;{pinName}</span>}
         {i === cur && (
         <span
           className={`ime ${layout ?? "unknown"}`}
@@ -649,7 +805,7 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
           className="note"
           style={heights[i] == null ? undefined : { height: heights[i]!, minHeight: PAD_MIN }}
           placeholder={pinned && !pinName ? '"내용 고르기"로 늘 띄울 간단 템플릿을 정합니다. 그냥 써도 됩니다.' : undefined}
-          aria-label={`노트패드 ${i + 1}번 칸`}
+          aria-label={`노트패드 ${padName(i)}`}
           value={texts[i]}
           onFocus={(e) => {
             if (ref.current !== e.currentTarget) last.current = null;
@@ -676,7 +832,22 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
             const trig = ie.inputType === "insertLineBreak" ? "\n" : ie.inputType === "insertText" ? ie.data : null;
             if (!ie.isComposing && trig && TRIGGERS.has(trig)) window.setTimeout(() => expandAfterInput(trig), 0);
           }}
+          onCopy={(e) => copyBlock(e, false)}
+          onCut={(e) => copyBlock(e, true)}
+          onScroll={(e) => blockRef.current?.pad === i && setBlockScroll(e.currentTarget.scrollTop)}
+          onBlur={() => setBlock(null)}
           onPaste={(e) => {
+            // 열 블록이 잡혀 있으면 줄마다 넣는다. 줄 수가 맞지 않으면 블록을 풀고 커서 자리에 보통 때처럼 붙인다.
+            const live = liveBlock(e.currentTarget);
+            if (live) {
+              setBlock(null);
+              const lines = pasteLines(e.clipboardData.getData("text/plain"), live.segs.length);
+              if (lines) {
+                e.preventDefault();
+                apply(replaceBlock(live.b.text, live.segs, lines));
+                return;
+              }
+            }
             // EMR에서 복사한 CBC·전해질·일반화학 결과지는 한 줄 요약으로 바꿔 넣는다. 바로 Backspace(또는 Ctrl+Z)면 원문으로 돌아간다.
             const pasted = e.clipboardData.getData("text/plain").replace(/\r\n?/g, "\n");
             const summary = summarizeLabs(pasted);
@@ -690,9 +861,14 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
             last.current = ed;
           }}
           onSelect={(e) => ref.current === e.currentTarget && setCaret(e.currentTarget.selectionEnd)}
-          onMouseDown={() => {
+          onMouseDown={(e) => {
             last.current = null;
             byMouse.current = true;
+            setBlock(null);
+            if (e.altKey && e.button === 0) {
+              e.preventDefault();
+              dragBlock(i, e.currentTarget, e.clientX, e.clientY);
+            }
           }}
           onKeyDown={(e) => {
             byMouse.current = false;
@@ -700,18 +876,21 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
           }}
           onKeyUp={(e) => {
             setCaps(e.getModifierState("CapsLock"));
+            // Alt를 떼면 브라우저가 메뉴로 포커스를 옮겨 블록이 풀리므로 막는다.
+            if (e.key === "Alt" && blockRef.current) e.preventDefault();
             if (e.code === "Tab") composingTabAt.current = null;
           }}
           onCompositionStart={() => setLayout("ko")}
           onCompositionEnd={() => window.setTimeout(flushTab, 0)}
         />
+        {blk?.pad === i && renderBlock(blk)}
         </div>
     );
   };
 
   /** 후보 목록. 지금 쓰는 칸이 있는 쪽(위 칸들 또는 "항상 보임")에 띄운다. */
-  const candList = cands.length > 0 && (
-          <aside className={cur === PADS ? "cands left" : "cands"} aria-label="후보">
+  const candList = !blk && cands.length > 0 && (
+          <aside className={cur >= PADS && sideOf(cur) === 0 ? "cands left" : "cands"} aria-label="후보">
             {cands.map((c, i) => (
               <button
                 key={c.label}
@@ -807,11 +986,39 @@ export function Editor({ dict, active, onOpenDict }: { dict: Dict; active: boole
         {/* 후보: 약어 앞 두 글자나 ;를 쳤을 때만 노트패드 오른쪽 위에 떠서 보인다. 따로 자리를 차지하지 않는다. */}
         {cur < PADS && candList}
       </div>
-      {/* 항상 보임: 예약어 등록에서 고른 간단 템플릿이 미리 들어 있는 4·5번 칸. */}
+      {/* 항상 보임: 예약어 등록에서 고른 간단 템플릿이 미리 들어 있는 4·5번 칸. 쪽마다 탭이 둘이다. */}
       <div className="pinned">
-        {pinnedOf(dict).map((_, n) => (
-          <Fragment key={n}>{renderPad(PADS + n)}</Fragment>
-        ))}
+        {Array.from({ length: SIDES }, (_, side) => {
+          const mine = Array.from({ length: PINNED_SLOTS }, (_, n) => PADS + n).filter((i) => sideOf(i) === side);
+          return (
+            <div key={side} className="pin-side">
+              <div className="pin-tabs" role="tablist" aria-label={side === 0 ? "왼쪽 항상 보임" : "오른쪽 항상 보임"}>
+                {mine.map((i) => {
+                  const name = pinnedOf(dict)[i - PADS];
+                  const edited = texts[i].trim() !== "" && texts[i] !== filled[i - PADS];
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      role="tab"
+                      aria-selected={isOpen(i)}
+                      className={isOpen(i) ? "on" : ""}
+                      title={`${PINNED_LABELS[i - PADS]}: ${name ? `;${name}` : "비어 있음"}${edited ? " (고쳐 쓴 글 있음)" : ""}`}
+                      onMouseDown={(ev) => ev.preventDefault()}
+                      onClick={() => showTab(i)}
+                    >
+                      <b>{tabOf(i) + 1}번</b> {name ? `;${name}` : "비어 있음"}
+                      {edited && " •"}
+                    </button>
+                  );
+                })}
+              </div>
+              {mine.map((i) => (
+                <Fragment key={i}>{renderPad(i)}</Fragment>
+              ))}
+            </div>
+          );
+        })}
         {cur >= PADS && candList}
       </div>
     </div>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Dict } from "../expand/engine.ts";
 import { planExpansion } from "../expand/engine.ts";
 import { DEFAULT_DICT } from "./defaults.ts";
-import { mergeDefaults, parseDict, pinnedOf, quickOf, replaceSlotName, togglePinned, toggleQuick } from "./store.ts";
+import { PINNED_LABELS, mergeDefaults, parseDict, pinnedOf, quickOf, replaceSlotName, togglePinned, toggleQuick } from "./store.ts";
 
 const NOW = "2026-12-18";
 const type = (word: string, trig = " ", d: Dict = DEFAULT_DICT) => {
@@ -69,24 +69,30 @@ describe("간단 템플릿 단추", () => {
 });
 
 describe("항상 보임", () => {
+  it("탭이 없던 때의 [왼쪽, 오른쪽]은 1번 탭으로 읽고, 2번 탭도 저장한다", () => {
+    const old = parseDict({ version: 1, abbrevs: [], snippets: [], pinned: ["no", "stable"] });
+    expect(PINNED_LABELS.map((l, i) => l + " " + pinnedOf(old)[i])).toEqual(["왼쪽1번 no", "오른쪽1번 stable", "왼쪽2번 ", "오른쪽2번 "]);
+    const d = togglePinned(old, PINNED_LABELS.indexOf("왼쪽2번"), "nex");
+    expect(pinnedOf(parseDict(JSON.parse(JSON.stringify(d))))).toEqual(["no", "stable", "nex", ""]);
+  });
   const base: Dict = { version: 1, abbrevs: [], snippets: [{ name: "soap", body: "" }, { name: "nex", body: "" }] };
   it("정한 적이 없으면 두 칸이 비어 있고, 누르면 띄우고 다시 누르면 내린다", () => {
-    expect(pinnedOf(base)).toEqual(["", ""]);
+    expect(pinnedOf(base)).toEqual(["", "", "", ""]);
     const d = togglePinned(base, 1, "nex");
-    expect(pinnedOf(d)).toEqual(["", "nex"]);
-    expect(pinnedOf(togglePinned(d, 0, "nex"))).toEqual(["nex", ""]);
-    expect(pinnedOf(togglePinned(d, 1, "nex"))).toEqual(["", ""]);
+    expect(pinnedOf(d)).toEqual(["", "nex", "", ""]);
+    expect(pinnedOf(togglePinned(d, 0, "nex"))).toEqual(["nex", "", "", ""]);
+    expect(pinnedOf(togglePinned(d, 1, "nex"))).toEqual(["", "", "", ""]);
   });
   it("내보낸 JSON에서 다시 읽고, 옛 사전에는 없어도 된다", () => {
     const d = togglePinned(base, 0, "soap");
-    expect(pinnedOf(parseDict(JSON.parse(JSON.stringify(d))))).toEqual(["soap", ""]);
+    expect(pinnedOf(parseDict(JSON.parse(JSON.stringify(d))))).toEqual(["soap", "", "", ""]);
     expect(parseDict(JSON.parse(JSON.stringify(base))).pinned).toBeUndefined();
   });
   it("간단 템플릿 이름을 바꾸거나 지우면 단추와 함께 따라간다", () => {
     const d = toggleQuick(togglePinned(base, 0, "soap"), 2, "soap");
     const r = replaceSlotName(d, "soap", "s2");
     expect([pinnedOf(r)[0], quickOf(r)[2]]).toEqual(["s2", "s2"]);
-    expect(pinnedOf(replaceSlotName(d, "soap", ""))).toEqual(["", ""]);
+    expect(pinnedOf(replaceSlotName(d, "soap", ""))).toEqual(["", "", "", ""]);
     expect(replaceSlotName(base, "soap", "s2")).toEqual(base);
   });
 });

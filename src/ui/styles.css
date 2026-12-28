@@ -80,13 +80,29 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 /* ---- EasyTypewriter for Vincent: 화면 고르기, 노트패드, 예약어 등록 ---- */
 /* 화면을 확대·축소해도 맨 위 메뉴와 노트패드 위 띠는 원래 크기로 남긴다(zoom.ts가 --page-zoom을 적는다). */
 .modebar, .editor-bar { zoom: calc(1 / var(--page-zoom, 1)); }
-.modebar { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 10px 20px; background: var(--bar-grad); }
+.modebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 56px; padding: 10px 20px; background: var(--bar-grad); }
 .modebar button { background: transparent; color: #e6eefa; border-color: transparent; padding: 6px 14px; font-size: 1.05em; }
 .modebar button:hover { background: rgba(255, 255, 255, 0.15); border-color: transparent; }
 .modebar button.on, .modebar button.on:hover { background: #fff; color: var(--bar); font-weight: 600; }
 /* 왼쪽 앱 이름은 누르면 노트패드로 가는 단추지만, 글자처럼 보이게 한다. */
-.modebar .logo, .modebar .logo:hover { background: transparent; border-color: transparent; color: #fff; font-size: 1.3em; font-weight: 700; padding: 0; margin-right: 16px; letter-spacing: 0.02em; }
+.modebar .logo, .modebar .logo:hover { background: transparent; border-color: transparent; color: #fff; font-size: 1.3em; font-weight: 700; padding: 0; margin-right: 8px; letter-spacing: 0.02em; }
 .modebar .logo:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+/* 날짜 계산: 기준 날짜, N일 후, 날짜. */
+.datecalc { display: flex; align-items: center; gap: 6px; margin-left: 4px; color: #fff; white-space: nowrap; }
+.datecalc input { padding: 4px 6px; border-color: transparent; }
+.datecalc input[type="date"] { width: 9.2em; }
+.datecalc input[type="number"] { width: 4.2em; margin-right: 4px; text-align: right; }
+.modebar .datecalc button { padding: 3px 8px; font-size: 0.88em; border-color: rgba(255, 255, 255, 0.5); }
+:root[data-theme="dark"] .datecalc input { color-scheme: dark; }
+/* 간단한 계산기. 남는 자리만큼 늘어나고, 답은 아래에 떠서 메뉴 높이를 바꾸지 않는다. */
+.calc { position: relative; flex: 1 1 90px; max-width: 190px; margin: 0 6px; }
+.calc input { width: 100%; padding: 4px 8px; border-color: transparent; font-family: var(--mono); }
+.calc-out { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; min-width: 100%; padding: 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); }
+.calc-out > .dim { display: block; padding: 4px 8px; }
+.modebar .calc-out button { width: 100%; padding: 4px 8px; text-align: left; color: var(--text); }
+.modebar .calc-out button:hover { background: var(--soft); }
+.calc-out b { font-family: var(--mono); font-size: 1.15em; }
+.calc-out small { margin-left: 8px; color: var(--dim); }
 /* 오른쪽 끝의 화면 밝기 고르기(라이트·다크). */
 .modebar .theme { margin-left: auto; display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: rgba(0, 0, 0, 0.18); }
 .modebar .theme button { font-size: 0.88em; padding: 3px 10px; }
@@ -94,11 +110,15 @@ input { font: inherit; border: 1px solid var(--line); border-radius: 6px; paddin
 .editor-bar, .dict-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .editor { display: flex; flex-direction: column; min-height: calc(100vh - 56px); }
 .editor-body { position: relative; padding: 12px 16px 0; }
-/* 항상 보임: 노트패드 아래 좌우 두 칸(4·5번). 남는 높이를 채우고, 긴 내용은 칸 안에서 스크롤한다. */
+/* 항상 보임: 노트패드 아래 좌우 두 칸(4·5번, 쪽마다 탭 둘). 남는 높이를 채우고, 긴 내용은 칸 안에서 스크롤한다. */
 .pinned { position: relative; flex: 1 0 210px; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 12px; padding: 4px 16px 14px; }
 .pinned .note-wrap { min-height: 0; }
 .pinned textarea.note { height: 100%; min-height: 0; padding-bottom: 2em; }
-.pin-name { position: absolute; top: 8px; left: 92px; z-index: 1; padding: 2px 8px; border-radius: 6px; background: var(--soft); font-family: var(--mono); font-size: 0.9em; font-weight: 700; color: var(--dim); pointer-events: none; }
+/* 쪽마다 탭 둘. 고른 탭이 아래 칸과 이어져 보이게 한다. */
+.pin-side { display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
+.pin-tabs { display: flex; gap: 4px; padding: 0 10px; min-width: 0; }
+.pin-tabs button { min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 12px; border-bottom: 0; border-radius: 8px 8px 0 0; background: transparent; color: var(--dim); font-family: var(--mono); font-size: 0.9em; }
+.pin-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 /* 아래 칸의 후보는 가려지지 않게 칸 위로 띄운다. */
 .pinned .cands { top: auto; bottom: calc(100% - 4px); }
 .pinned .cands.left { right: calc(50% + 24px); }
@@ -147,6 +167,9 @@ textarea.snip-body { width: 100%; font-family: var(--mono); font-size: 0.95em; l
 .ime .caps { font-size: 0.72em; font-weight: 600; background: rgba(255, 255, 255, 0.25); border-radius: 4px; padding: 0 4px; }
 /* 한/영 표시(.ime)가 왼쪽 위에 있으므로 글은 그 아래에서 시작한다. */
 textarea.note { padding-top: 38px; padding-bottom: 5em; } /* 아래 여백: 마지막 줄도 가장자리에서 띄워 보이게(caret.ts) */
+/* 열 블록(Alt+끌기)의 네모. 입력 창 테두리 안쪽에 겹쳐 그리고, 마우스는 아래 입력 창이 받는다. */
+.block-layer { position: absolute; top: 1px; left: 1px; overflow: hidden; pointer-events: none; }
+.block-layer span { position: absolute; background: var(--accent); opacity: 0.4; }
 .dict-sec td.center, .dict-sec th:nth-child(3) { text-align: center; }
 .autocopy { display: inline-flex; align-items: center; gap: 4px; font-size: 0.92em; cursor: pointer; }
 .autocopy .bad { color: var(--bad); }

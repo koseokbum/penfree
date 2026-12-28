@@ -2,9 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Dict } from "../expand/engine.ts";
 import { dictProblems } from "../expand/engine.ts";
 import { openRegistry, useRegistry } from "../dict/registry.ts";
-import { exportDict, mergeDefaults, parseDict, pinnedOf, quickOf, replaceSlotName, togglePinned, toggleQuick } from "../dict/store.ts";
+import { PINNED_LABELS, PINNED_ORDER, exportDict, mergeDefaults, parseDict, pinnedOf, quickOf, replaceSlotName, togglePinned, toggleQuick } from "../dict/store.ts";
 
-const PINNED_LABELS = ["왼쪽", "오른쪽"];
 
 /**
  * 보여 줄 순서(원래 번호의 목록). 이름이 빈 줄(방금 추가한 것)을 맨 위에 새것부터 두고, 나머지는 알파벳 순서(대소문자 무시)다.
@@ -35,7 +34,7 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
     });
   // 노트패드 위 띠의 간단 템플릿 단추 여섯 칸. 칸마다 간단 템플릿 이름("": 빈 칸).
   const quick = quickOf(dict);
-  // 노트패드 아래 "항상 보임" 두 칸(왼쪽, 오른쪽).
+  // 노트패드 아래 "항상 보임" 자리(왼쪽·오른쪽에 탭 둘씩).
   const pinned = pinnedOf(dict);
   const removeSnip = (i: number) => {
     const snippets = dict.snippets.filter((_, j) => j !== i);
@@ -206,11 +205,11 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
           ))}
         </p>
         <p className="quick-help">
-          <b>항상 보임</b> 간단 템플릿 줄의 <b>왼쪽</b>이나 <b>오른쪽</b>을 누르면 그 내용이 노트패드 아래 두 칸에 늘 들어 있다. 거기서 고쳐 써도 여기의 본문은 바뀌지 않는다. 다시 누르면 내려간다.
+          <b>항상 보임</b> 간단 템플릿 줄의 <b>왼쪽1번</b> · <b>왼쪽2번</b> · <b>오른쪽1번</b> · <b>오른쪽2번</b>을 누르면 그 내용이 노트패드 아래 왼쪽·오른쪽 칸의 그 번호 탭에 늘 들어 있다. 거기서 고쳐 써도 여기의 본문은 바뀌지 않는다. 다시 누르면 내려간다.
           {" 지금: "}
-          {pinned.map((q, n) => (
-            <span key={n} className={q ? "quick-now" : "quick-now empty"}>
-              {PINNED_LABELS[n]} {q ? `;${q}` : "비어 있음"}
+          {PINNED_ORDER.map((n) => (
+            <span key={n} className={pinned[n] ? "quick-now" : "quick-now empty"}>
+              {PINNED_LABELS[n]} {pinned[n] ? `;${pinned[n]}` : "비어 있음"}
             </span>
           ))}
         </p>
@@ -258,7 +257,8 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
                 </span>
                 <span className="slots pin" role="group" aria-label="항상 보임">
                   <span className="slots-label">항상 보임</span>
-                  {pinned.map((q, n) => {
+                  {PINNED_ORDER.map((n) => {
+                    const q = pinned[n];
                     const on = !!s.name && first && q === s.name;
                     return (
                       <button
@@ -271,8 +271,8 @@ export function DictEditor({ dict, onChange }: { dict: Dict; onChange: (d: Dict)
                           !s.name
                             ? "이름을 먼저 적는다"
                             : on
-                              ? `노트패드 아래 ${PINNED_LABELS[n]} 칸에서 내린다`
-                              : `노트패드 아래 ${PINNED_LABELS[n]} 칸에 늘 띄운다${q ? ` (지금은 ;${q})` : ""}`
+                              ? `노트패드 아래 ${PINNED_LABELS[n]} 탭에서 내린다`
+                              : `노트패드 아래 ${PINNED_LABELS[n]} 탭에 늘 띄운다${q ? ` (지금은 ;${q})` : ""}`
                         }
                         onClick={() => onChange(togglePinned(dict, n, s.name))}
                       >
