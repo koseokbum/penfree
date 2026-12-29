@@ -16,11 +16,6 @@ const THEMES: [ThemePref, string][] = [
 ];
 
 type Mode = "free" | "dict" | "help";
-const MODES: [Mode, string][] = [
-  ["free", "노트패드"],
-  ["dict", "예약어 등록"],
-  ["help", "사용법"],
-];
 
 /** EasyTypewriter for Vincent: 노트패드, 예약어 등록, 사용법. 화면은 늘 붙어 있고 보이는 것만 바뀐다(입력이 남는다). */
 export function App() {
@@ -47,16 +42,15 @@ export function App() {
   return (
     <>
       <nav className="modebar">
+        {/* 노트패드로 가는 단추는 따로 두지 않는다. 앱 이름이나 Alt+H로 돌아간다. */}
         <button type="button" className="logo" title="노트패드로 (Alt+H)" onClick={() => setMode("free")}>
           EasyTypewriter for Vincent
         </button>
-        {MODES.filter(([m]) => m !== "help").map(([m, label]) => (
-          <button key={m} type="button" className={m === mode ? "on" : ""} onClick={() => setMode(m)}>
-            {label}
-          </button>
-        ))}
         <DateCalc />
         <Calc />
+        <button type="button" className={mode === "dict" ? "on" : ""} onClick={() => setMode("dict")}>
+          예약어 등록
+        </button>
         <span className="theme" role="group" aria-label="화면 밝기">
           {THEMES.map(([t, label]) => (
             <button key={t} type="button" className={t === theme ? "on" : ""} aria-pressed={t === theme} onClick={() => setTheme(t)}>

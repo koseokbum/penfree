@@ -11,14 +11,18 @@ const type = (word: string, trig = " ", d: Dict = DEFAULT_DICT) => {
 };
 
 describe("기본 사전", () => {
-  it("약어 107개와 간단 템플릿 5개", () => {
+  it("약어 107개와 간단 템플릿 7개", () => {
     expect(DEFAULT_DICT.abbrevs).toHaveLength(107);
-    expect(DEFAULT_DICT.snippets.map((x) => x.name)).toEqual(["soap", "hpi", "sz", "nex", "coma"]);
+    expect(DEFAULT_DICT.snippets.map((x) => x.name)).toEqual(["soap", "hpi", "sz", "nex", "coma", "ha", "syncope"]);
   });
   it(";coma에는 Tab만으로 확정되는 정상값 칸이 없다", () => {
     const body = DEFAULT_DICT.snippets.find((x) => x.name === "coma")!.body;
     expect(body).toContain("GCS");
     expect(body).not.toContain("«=");
+  });
+  it.each(["ha", "syncope"])(";%s의 기본값은 모두 미확인이다", (name) => {
+    const body = DEFAULT_DICT.snippets.find((x) => x.name === name)!.body;
+    expect(new Set(body.match(/«=[^»]*»/g))).toEqual(new Set(["«=미확인»"]));
   });
   it("약어를 풀어 쓴다", () => {
     expect(type("LEV")).toBe("levetiracetam ");

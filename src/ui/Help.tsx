@@ -118,7 +118,7 @@ export function Help() {
             <b>단추로 불러오기:</b> 자주 쓰는 간단 템플릿 6개는 노트패드 위쪽의 단추에 올려 두고 마우스로 눌러 넣을 수 있습니다. 올리는 방법은 8번에 있습니다.
           </li>
         </ul>
-        <p className="note-line">처음에는 <code>;soap</code>, <code>;hpi</code>(현병력), <code>;sz</code>(발작 양상), <code>;nex</code>(신경학적 검사), <code>;coma</code>(혼수 환자의 신경학적 검사)가 들어 있습니다.</p>
+        <p className="note-line">처음에는 <code>;soap</code>, <code>;hpi</code>(현병력), <code>;sz</code>(발작 양상), <code>;nex</code>(신경학적 검사), <code>;coma</code>(혼수 환자의 신경학적 검사), <code>;ha</code>(두통 문진), <code>;syncope</code>(실신 문진)가 들어 있습니다.</p>
 
         <h3>Tab 키로 빈칸을 차례로 채우기</h3>
         <p>
@@ -220,7 +220,7 @@ export function Help() {
             </tr>
           </thead>
           <tbody>
-            <tr><td><kbd>Alt</kbd>+<kbd>H</kbd></td><td>사용법이나 예약어 등록을 보다가 첫 화면(노트패드)으로 돌아옵니다. 쓰던 글은 그대로 있습니다.</td></tr>
+            <tr><td><kbd>Alt</kbd>+<kbd>H</kbd></td><td>사용법이나 예약어 등록을 보다가 첫 화면(노트패드)으로 돌아옵니다. 왼쪽 위의 앱 이름을 눌러도 됩니다. 쓰던 글은 그대로 있습니다.</td></tr>
             <tr><td><kbd>Backspace</kbd> (바뀐 직후)</td><td>자동으로 바뀐 날짜·약어·검사 요약을 원래대로 되돌립니다.</td></tr>
             <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>방금 한 일을 취소합니다.</td></tr>
             <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd></td><td>커서가 있는 줄을 통째로 지웁니다.</td></tr>
